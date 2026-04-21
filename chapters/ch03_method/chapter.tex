@@ -1,0 +1,194 @@
+\chapter{增量式协同优化方法}
+
+\section{总体优化流程}
+
+在第 2 章给出几何建模、时序近似和相关算法基础之后，本章开始进入本文方法本身。需要强调的是，本文的主流程并不是把 relocation、sizing 和 GPU 加速混写成一个不可拆分的黑盒，而是采用清晰的分阶段协同结构：首先在详细布局后状态上执行多轮时序驱动的单元重定位，待位置调整基本收敛之后，再对满足条件的关键单元执行后置 sizing；与此同时，GPU 只负责加速候选点评分这一数值密集型热点，不改变总体算法顺序。
+
+从实现角度看，整个流程可以概括为以下几个阶段。第一，初始化阶段读取 LEF、DEF、SPEF 和 slack 记录，建立 pin 几何缓存、网络模型、时序参考和层次信息。第二，在 relocation 阶段，算法按 level 的逆序逐层处理 gate：先为当前层实例构建 gate model，再收集候选 whitespace 位置，对这些位置进行评分，随后围绕关键网络构造联合 proposal，并对收益为正且不冲突的 proposal 执行提交。第三，当所有 relocation pass 结束后，算法针对当前仍具有提升空间的关键 gate 执行一次 sizing sweep，尝试用更大驱动能力的同家族单元替换现有实例。图~\ref{fig:ch3-overall-flow} 给出了这一过程的总览。
+
+\begin{figure}[htbp]
+  \centering
+  \input{chapters/ch03_method/figure_src/overall_flow}
+  \caption{本文增量式协同优化方法的总体流程}
+  \label{fig:ch3-overall-flow}
+\end{figure}
+
+这一流程设计有两个直接好处。其一，reloction 始终是主流程，因此算法重点放在“哪些 gate 值得移动、可以移动到哪里、多个 gate 如何协调移动”这三个问题上；其二，sizing 被明确放在 relocation 之后，避免尺寸变化在中途破坏 placement grid 的占用关系，从而干扰后续位置搜索质量。后文各节将按这一顺序逐步展开。
+
+\section{Levelize 驱动的优化调度与关键重定位单元筛选}
+
+\subsection{Levelize 结果如何真正参与调度}
+
+第 2 章已经说明了 \texttt{scanFirstLevel()} 与 \texttt{scanregularLevel()} 如何把实例划分到不同层次中，但这些层次信息只有在真正驱动优化调度时才具有方法意义。本文在 \texttt{BuildLevels()} 中把 \texttt{leveledInst} 转换为 \texttt{level\_instances\_}，随后由 \texttt{SortedLevels()} 对层号按降序排序。因此，在实际执行阶段，算法总是先处理 level 更大的 gate，再逐层回到上游。
+
+这一调度策略直接体现在 \texttt{Run()} 中的 relocation pass 循环里：对每一轮 pass，系统都会依次遍历 \texttt{levels}，并对每个 level 调用 \texttt{ProcessLevel(level, instances, summary)}。也就是说，第 2 章中的 levelize 不是一个只用于分析的辅助标签，而是决定 relocation 实际运行顺序的主控制变量。这样做的原因有两个。第一，下游 gate 更靠近时序终点，其几何变化对关键路径的最终 QoR 更敏感，因此优先处理更符合时序修复目标。第二，先处理下游、再处理上游，有助于在优化过程中尽量固定 sink 侧的局部结构，减少上游大范围变化给下游 gate 时序参考带来的扰动。
+
+\subsection{关键重定位单元集合的构造}
+
+仅有层次调度仍然不够，因为若把所有合法实例都纳入重定位，搜索空间会急剧膨胀，proposal 构建和评分代价也会成倍上升。因此，本文在层次结构之上进一步构造“关键重定位单元集合”，对应实现中的 \texttt{BuildActiveRelocateCone()}。这里沿用历史命名中的 “cone”，但当前实现本质上并不是沿扇入扇出继续扩展完整逻辑锥，而是基于负 slack 记录进行过滤，因此在论文中统一表述为“Levelization 与关键重定位单元筛选”更准确。
+
+具体来说，若配置项 \texttt{relocate\_all\_gates} 被打开，则所有处于 \texttt{PLACED} 状态且能够映射到有效 level 的实例都会加入 \texttt{active\_relocate\_components\_}。在默认模式下，算法会遍历所有 \texttt{NetModel} 的 terminal，只要某个 terminal 对应的实例存在负 slack 记录、该实例处于可重定位状态、并且其组件编号出现在 \texttt{component\_level\_} 中，就把它纳入活动集合。随后，程序还会反向过滤 \texttt{level\_instances\_}：把不属于活动集合的实例从各层删除，若某层删除后为空，则连同该层一并移除。
+
+这种筛选机制的作用非常直接。它并不试图在详细布局后重新优化整个设计，而是把计算资源集中到“已经暴露出时序压力”的关键 gate 上。由于这些 gate 往往只占全部实例的一部分，因此关键单元筛选可以显著缩小后续候选位置搜索、候选点评分和 proposal 构造的规模。更重要的是，筛选后的实例依然保留在 levelize 的调度框架中，因此“关键性”和“拓扑顺序”被统一到同一套执行逻辑之下。
+
+\section{搜索窗口与候选位置收集}
+
+\subsection{为什么要限制搜索窗口}
+
+即便只对关键 gate 执行 relocation，详细布局后的可行位置集合仍可能非常庞大。若对整个设计中的全部 whitespace 位置逐一评分，单个 gate 的候选位置数量就可能达到数千甚至更多，导致评分和 proposal 构建时间难以接受。因此，本文采用局部搜索窗口来限制候选搜索范围，使每个 gate 只在与其初始位置相邻的一小块区域内寻找可行目标位置。
+
+这种设计的核心假设是：详细布局后阶段的有效优化往往来自局部扰动，而不是跨越长距离的大迁移。若一个 gate 需要非常大的位移才能获得收益，那么它通常已经超出了“增量优化”的适用范围，甚至可能破坏现有布局的稳定性。基于这一考虑，本文把窗口大小与局部密度联系起来，而不是使用固定的几何边长。
+
+\subsection{局部搜索窗口的构造方式}
+
+在初始化阶段，\texttt{BuildLocalSearchWindowMetrics()} 首先估计当前设计的可重定位 gate 密度。设可重定位 gate 数量为 $N_r$，总可放置面积为 $A_p$，则其平均密度可表示为
+\begin{equation}
+  \rho = \frac{N_r}{A_p}.
+\end{equation}
+若配置项 \texttt{local\_search\_window\_target\_gates} 设定为目标窗口内希望覆盖的平均 gate 数量 $G_t$，则窗口面积可近似写为
+\begin{equation}
+  A_w = \frac{G_t}{\rho}.
+\end{equation}
+进一步取窗口边长为
+\begin{equation}
+  L_w = \sqrt{A_w},
+\end{equation}
+即可得到一个与当前设计密度自适应匹配的局部搜索边长。当设计更稠密时，为覆盖同样数量的 gate，窗口边长会自动变小；当设计更稀疏时，窗口边长则会相应增大。
+
+对具体 gate 而言，\texttt{ComputeSearchWindow()} 以该 gate 初始位置的几何中心为窗口中心，在 $x$ 和 $y$ 方向各扩展半个边长，得到当前 gate 的矩形搜索窗口。之后，\texttt{IsSpotWithinSearchWindow()} 会检查候选 spot 的几何中心是否落在该窗口内；\texttt{IsSpotWithinMaxDisplacement()} 则进一步约束候选位置到初始位置的 DBU 位移是否超过配置上限。最终，\texttt{IsSpotAllowed()} 把这两类约束统一起来，作为候选位置是否合法的判据。
+
+\begin{figure}[htbp]
+  \centering
+  \input{chapters/ch03_method/figure_src/search_window}
+  \caption{局部搜索窗口、whitespace 候选位置与合法性约束示意}
+  \label{fig:ch3-search-window}
+\end{figure}
+
+\subsection{Whitespace 枚举与当前点保留}
+
+在 \texttt{ProcessLevel()} 中，每个 gate 的候选位置通过 \texttt{CollectCandidateSpots()} 收集。若局部搜索窗口开启，则调用 \texttt{grid\_.CollectWhitespaceSpotsInWindow()} 只在窗口内枚举满足宽高需求的 whitespace；否则回退到全局 whitespace 枚举。为了保证候选集合中不出现重复位置，代码使用 $(\text{row}, \text{site})$ 打包出的 64 位 key 去重。
+
+一个非常重要但容易被忽略的细节是：当前实例位置必须始终保留为候选点。原因在于，后续的 top-k 选择、proposal 构造和联合赋值都需要以“当前状态”为基准进行比较。如果当前点不在候选集合中，那么某些 gate 在 proposal 中就会被迫从一组全部“更差”的位置中硬选一个，从而把本来应当保持不动的 gate 也错误地纳入移动集合。为此，\texttt{CollectCandidateSpots()} 在枚举 whitespace 之前，会先把 gate 当前的 $(\text{row}, \text{site})$ 位置显式加入候选列表。这样，后续所有比较都始终包含“保持原位”这一选项。
+
+\section{Relocate 成本函数与候选点评分}
+
+\subsection{统一评分函数}
+
+在候选位置被收集之后，下一步就是对这些位置进行统一评分。本文采用的基本成本函数为
+\begin{equation}
+  \text{score} = \mathrm{HPWL} + w_e \cdot D_{\mathrm{elmore}} + w_d \cdot P_{\mathrm{disp}},
+  \label{eq:relocate-score}
+\end{equation}
+其中 $\mathrm{HPWL}$ 为当前 gate 相关 incident nets 的线长代价，$D_{\mathrm{elmore}}$ 为基于第 2 章 RC 近似模型得到的时序代价，$P_{\mathrm{disp}}$ 为位移惩罚项，$w_e$ 和 $w_d$ 分别对应实现中的 \texttt{elmore\_weight} 与 \texttt{displacement\_weight}。
+
+这一公式对应实现中的 \texttt{ComputeScore()}。在给定 gate 和候选坐标 $(x,y)$ 时，程序分别调用 \texttt{ComputeHpwlCost()}、\texttt{ComputeElmoreDelay()} 和 \texttt{ComputeDisplacementPenalty()}，再按照式~\eqref{eq:relocate-score} 进行线性组合。之所以采用这种相对简单的加权形式，是因为 relocation 阶段需要对大量候选位置重复调用评分函数，过于复杂的非线性目标会显著增加计算代价；而线性组合足以把本文最关心的三类因素统一到同一评价空间中。
+
+\subsection{HPWL、Elmore 与位移项的作用}
+
+在三项代价中，HPWL 对应的是物理几何层面的快速约束。它鼓励 gate 朝着有利于压缩 incident net bounding box 的方向移动，因此本质上是“更短的线、更紧凑的几何分布”这一目标的代理。Elmore 项则是时序驱动性的来源。若某个候选位置虽然能减小 HPWL，却把 gate 拉得离关键驱动点更远，那么 Elmore 代价会相应增大，从而抑制这类“线长看起来更短、时序却更差”的伪优化。位移项则承担扰动控制作用，它不关注网络本身，而是限制实例偏离其初始位置过远，防止算法通过大范围迁移换取局部指标改善，从而破坏详细布局后增量优化的稳定性。
+
+\begin{figure}[htbp]
+  \centering
+  \input{chapters/ch03_method/figure_src/scoring_function}
+  \caption{候选点评分函数的组成与三类代价含义}
+  \label{fig:ch3-scoring}
+\end{figure}
+
+需要指出的是，这一评分函数并不是最终提交 proposal 的唯一依据。在 proposal 级别，系统还会通过 \texttt{ComputeProposalAggregateScore()} 对一组 gate 的联合移动重新估算受影响网络集合的综合得分。也就是说，单点得分主要用于候选过滤与排序，而 proposal 得分才用于真正判断一次联合移动是否值得提交。
+
+\subsection{单点 top-k 选择}
+
+由于每个 gate 的原始候选位置仍可能较多，系统不会把所有候选点都送入 proposal 阶段，而是先执行一次单点 top-k 过滤。实现上，\texttt{SelectTopSpots()} 使用一个固定大小的堆，只保留评分最优的前 $k$ 个候选位置，其中 $k$ 由 \texttt{top\_spots\_per\_gate} 控制。若当前点不在 top-k 之内，则程序会把当前点额外补回结果集中。
+
+这一设计的效果是把“海量可行位置”先压缩成“少量高质量候选位置”，从而显著降低后续 proposal 构图和联合搜索的规模。与此同时，保留当前点又保证了“保持不动”仍然是一个合法选择。正因如此，top-k 过滤是本文整条 relocation 管线中的关键降维步骤，也是第 4 章 GPU 加速重点覆盖的热点阶段。
+
+\section{联合移动决策：MCMF 与 Greedy}
+
+\subsection{从单点候选到网络 proposal}
+
+仅有单点 top-k 结果还不能直接应用，因为 relocation 真正关心的是“若沿着某个关键网络同时调整若干 gate，是否能带来整体收益”。因此，本文围绕网络构造 proposal。具体来说，\texttt{ProcessLevel()} 会先根据 gate 的 incident net 构造 \texttt{net\_gates}，再对每个网络选择一个种子 gate，并调用 \texttt{BuildNetProposal()} 或 \texttt{BuildNetProposalGreedy()} 生成联合移动方案。
+
+在 proposal 构造前，系统还会用 \texttt{GatherCompatibleNeighborhood()} 在同尺寸组内为种子 gate 搜索一个局部邻域。排序依据是两个因素：一是该 gate 是否位于目标网络上，二是其与种子 gate 的曼哈顿距离。这样得到的邻域既优先包含真正与目标网络相关的 gate，又尽量局限于种子附近的局部区域，从而控制联合赋值的规模。
+
+\subsection{MCMF 路线}
+
+在 MCMF 路线中，\texttt{BuildNetProposal()} 会先为 proposal 中的每个 gate 调用 \texttt{SelectTopSpotsForProposal()}。与前面的单点 top-k 相比，这一步有两个区别。第一，若 gate 位于目标网络上，则候选点评分调用 \texttt{ComputeNetMarginalScoreForGate()}，只关注该 gate 对当前目标网络的边际影响；第二，若 gate 不在目标网络上，则可以直接复用前一阶段缓存的全分数结果，避免重复计算。
+
+在得到每个 gate 的候选位置列表之后，系统把所有不重复的 spot 压缩成 \texttt{compact\_spots}，然后构建 source-gate-spot-sink 的 MCMF 二部图，如第 2 章所述。最终求出的流解会转化为 \texttt{overrides}，即 proposal 内每个 gate 的目标位置映射。接着，\texttt{BuildNetProposal()} 并不会立即提交这组移动，而是进一步计算两种 aggregate score：
+\begin{equation}
+  \text{gain} = \text{current\_score} - \text{assigned\_score}.
+\end{equation}
+只有当 \texttt{gain > 0}，且种子 gate 自身在新位置下的分数确实优于当前状态时，这个 proposal 才会被认为有效。由此可见，MCMF 在本文中不仅承担“解冲突”的作用，还承担“寻找全局一致的局部联合移动”的作用。
+
+\begin{figure}[htbp]
+  \centering
+  \input{chapters/ch03_method/figure_src/mcmf_proposal}
+  \caption{基于最小费用最大流的 net proposal 联合分配示意}
+  \label{fig:ch3-mcmf}
+\end{figure}
+
+\subsection{Greedy 路线}
+
+为适配更轻量、更加 GPU 友好的路线，代码中还提供了 \texttt{BuildNetProposalGreedy()}。它与 MCMF 路线共享前面的候选生成与邻域构造逻辑，不同之处主要出现在联合赋值阶段。具体来说，\texttt{GreedyAssignSpots()} 会先为每个 gate 计算其最佳候选位置相对于当前分数的改进量，然后按改进量从大到小排序，优先给收益最高的 gate 分配 free spot。若某个 gate 想去的位置正好是另一个未分配 gate 的当前位置，则暂时跳过；之后再专门检查是否存在收益为正的 2-cycle swap。
+
+Greedy 路线的优点是控制流轻、实现简单、候选结果更容易直接来自 GPU 评分后的排序列表，因此理论上更适合进一步向 GPU 侧推进。但它对复杂冲突图的处理能力弱于 MCMF，当多个 gate 争夺的 spot 集合高度耦合时，排序顺序可能对结果产生更大影响。因此，在本文的叙述中，Greedy 应被视为代码中并列存在的一条主方法分支，而不是对 MCMF 的简单替换。
+
+\begin{figure}[htbp]
+  \centering
+  \input{chapters/ch03_method/figure_src/greedy_proposal}
+  \caption{基于收益排序与交换检测的 greedy proposal 示意}
+  \label{fig:ch3-greedy}
+\end{figure}
+
+需要特别说明的是，虽然 MCMF 与 Greedy 在实现中是并列存在的两条分支，但当前 \texttt{2026-04-19} 的 ICCAD 主 benchmark 配置实际为 \texttt{USE\_GREEDY=0}，因此主结果使用的仍是 MCMF 路线。也就是说，Greedy 在本文中应被表述为一条更轻量、更有利于后续 GPU 深化的实现路径，而不是本次主实验配置中的默认联合赋值方式。
+
+\section{Move Apply 与多轮 Relocate}
+
+\subsection{Proposal 提交与冲突消解}
+
+在某一层的全部 proposal 被构造完成后，\texttt{ProcessLevel()} 会先按 \texttt{gain} 从大到小对它们排序。随后，系统以贪心方式依次尝试提交 proposal：若某个 proposal 中包含的 gate 已经被前面更高收益的 proposal 提交过，则该 proposal 被判定为冲突并跳过；若 proposal 内 gate 尚未与已提交集合重叠，则调用 \texttt{ApplyMoveOps()} 尝试真正更新 placement grid。
+
+这种“先排序、再逐个提交”的机制，本质上是在 proposal 之间做第二层冲突消解。第一层冲突消解发生在 proposal 内部，由 MCMF 或 Greedy 负责保证 gate-to-spot 分配不冲突；第二层冲突消解发生在 proposal 之间，由 \texttt{committed\_gates} 集合保证一个 gate 在同一轮 level 处理中不会同时出现在两个已提交 proposal 中。通过这一双层结构，算法既保留了 proposal 内的联合优化能力，又避免了 proposal 之间相互覆盖。
+
+\subsection{Move Apply 的作用}
+
+\texttt{ApplyMoveOps()} 负责把 proposal 中的目标位置真正落到 placement grid 和 DEF 状态上。虽然这里的代码细节分散在 grid 与 DEF 更新逻辑中，但从方法上看，它至少完成了三件事：第一，释放 gate 原有位置的占用并检查目标位置是否可放置；第二，在 grid 中把 gate 重新放置到新 row/site；第三，把新的坐标信息写回后续计算所依赖的布局状态。若任何一步失败，则整个 proposal 视为无效，不会被部分提交。
+
+这一步的重要性在于，本文并不是在抽象数学空间中反复优化一张静态图，而是在真实的 placement grid 上逐次提交一组又一组局部移动。因此，move apply 阶段实际上把“评分结果”和“真实布局状态”连接了起来，是算法从候选解进入实际解的关键桥梁。
+
+\subsection{为什么需要多轮 relocate}
+
+单轮 relocation 很难把所有可获益的移动一次性找到，原因主要有三点。首先，某个 gate 的最优位置会依赖其他 gate 是否已经移动，因此第一次扫描时很多高收益位置尚未显现。其次，一轮 proposal 提交之后，很多网络的 HPWL 和 Elmore 参考都会变化，从而改变后续 gate 的评分排序。再次，局部 whitespace 的占用关系也会随着已提交移动而更新，这意味着第二轮、第三轮可用的位置集合可能与第一轮明显不同。
+
+因此，本文在 \texttt{Run()} 中通过 \texttt{for (pass = 0; pass < max\_passes; ++pass)} 明确支持多轮 relocation。每一轮都会重新遍历全部有效 level，并重新构建 gate model、候选位置和 proposal。若某一轮结束后没有任何实例被移动，则说明当前解在该配置下已经近似收敛，算法便提前终止，而无需机械地跑满最大轮数。这样做既保留了逐步改进解的能力，也把运行时间控制在合理范围内。
+
+\section{后置 Sizing 机制}
+
+\subsection{为什么把 sizing 放在 relocation 之后}
+
+在本文中，sizing 明确被设计为 relocation 之后的后置阶段，而不是和位置调整完全同步进行。原因在于，尺寸变化会改变单元宽度，进而直接影响 placement grid 占用关系。若在 relocation pass 中途就允许 size change，那么前面刚完成的 whitespace 枚举和候选位置合法性判断都有可能瞬间失效，严重时甚至会让后续 relocation 质量明显下降。\texttt{SIZING\_README.md} 中也明确指出，先完成全部 relocation，再执行一次 sizing sweep，是当前实现中被验证为更稳定的流程组织方式。
+
+\subsection{Cell family 与候选尺寸组织}
+
+在实现上，sizing 依赖 \texttt{CellSizingDB} 对标准单元库进行家族化整理。其基本思路是根据 ASAP7 单元命名规则，把具有相同逻辑功能和相同 VT 类型的单元归为同一 family，再按 drive strength 由小到大排序。这样一来，对某个 gate 而言，sizing 并不是在全库范围内胡乱搜索，而是在“功能不变、VT 不变、驱动强度更大”的有限候选集合中进行。
+
+对于每个 gate，\texttt{PopulateSizingCandidates()} 只保留若干满足条件的候选尺寸。当前实现默认只允许 upsizing，不允许 downsizing；同时通过 \texttt{sizing\_max\_drive} 控制哪些小驱动单元有资格被放大，并默认对多输入复杂逻辑门采取更保守的策略。这样做的目的，是把 sizing 的收益集中在那些最可能从驱动增强中获益、又不至于因输入电容暴涨而带来严重副作用的 gate 上。
+
+\subsection{Sizing 评分与合法化检查}
+
+与 relocation 类似，sizing 也不是盲目接受更大的单元，而是通过 \texttt{ComputeScoreWithSizing()} 评估“替换成候选单元之后的综合得分是否更优”。该函数在基本 relocation score 的基础上，额外估计尺寸变化带来的时序变化与功耗惩罚。对于输出边，增大 drive strength 会减小驱动延迟；对于输入边，增大输入电容又会加重上游负担。因而，sizing 的本质同样是收益与代价的平衡，而不是简单地“越大越好”。
+
+在真正接受某个 sizing 候选之前，系统还需要做合法化检查。若候选单元比原单元更宽，则必须调用 \texttt{grid\_.CanExtendRight()} 检查当前 row/site 位置右侧是否有足够空间容纳更宽的 cell。只有在合法化检查通过时，程序才会释放旧占用、放置新占用，并更新 \texttt{\_def\_lef\_interface}、\texttt{sizingChangeList} 和后续 load cap 参考。图~\ref{fig:ch3-sizing} 概括了这一后置 sizing 流程。
+
+\begin{figure}[htbp]
+  \centering
+  \input{chapters/ch03_method/figure_src/sizing_flow}
+  \caption{relocation 结束后的后置 sizing 流程}
+  \label{fig:ch3-sizing}
+\end{figure}
+
+\section{本章小结}
+
+本章从执行流程层面对本文方法进行了完整展开。首先，levelize 与关键单元筛选共同决定了“哪些 gate 被优化、按什么顺序优化”；其次，局部搜索窗口和 whitespace 枚举把大规模离散搜索空间压缩到可控范围；然后，统一评分函数将 HPWL、Elmore 和位移扰动综合为单点评估标准，并通过 top-k 过滤为 proposal 构造提供高质量候选；接着，MCMF 与 Greedy 两条联合移动决策分支分别承担严格全局分配和轻量 GPU 友好替代的角色；最后，系统通过 move apply、多轮 relocate 和后置 sizing 逐步改善解并稳定落地到真实布局状态。
+
+由此可见，本文方法的总体主线始终保持为“建模 -> levelize -> relocate -> sizing”。GPU 在这一阶段尚未改变算法组织结构，它只在候选点评分这一热点环节发挥加速作用。第 4 章将在此基础上进一步讨论候选点评分热点为何适合 GPU，以及 CPU/GPU 混合实现如何保持与本章方法一致的语义。

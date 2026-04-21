@@ -1,0 +1,24 @@
+\begin{tikzpicture}[
+  node distance=5mm and 7mm,
+  every node/.style={font=\small},
+  flowbox/.style={draw, rounded corners=2pt, thick, minimum width=3.35cm, minimum height=0.9cm, align=center},
+  arrow/.style={-Latex, thick},
+  note/.style={draw, rounded corners=2pt, thick, fill=blue!6, align=center}
+]
+  \node[flowbox, fill=orange!18] (done) {Relocation 完成\\固定实例位置与空白分布};
+  \node[flowbox, fill=blue!8, below=of done] (collect) {收集负 slack / 高关键性 gate\\形成 sizing pass 队列};
+  \node[flowbox, fill=blue!8, below=of collect] (enum) {枚举等功能尺寸候选\\upsize / downsize / keep};
+  \node[flowbox, fill=green!12, below=of enum] (eval) {快速评估\\延迟改善、负载变化与额外功耗};
+  \node[flowbox, fill=green!12, below=of eval] (apply) {接受净收益为正的尺寸替换\\更新时序参考};
+  \node[flowbox, fill=purple!12, below=of apply] (stop) {无进一步改善或达到预算\\结束 post-sizing};
+
+  \draw[arrow] (done) -- (collect);
+  \draw[arrow] (collect) -- (enum);
+  \draw[arrow] (enum) -- (eval);
+  \draw[arrow] (eval) -- (apply);
+  \draw[arrow] (apply) -- (stop);
+
+  \node[note, right=8mm of enum, text width=3.3cm] (side) {与 relocation 不同，sizing 只更换 cell master，\\
+  不再改变 gate 坐标};
+  \draw[arrow] (side.west) -- (enum.east);
+\end{tikzpicture}

@@ -1,0 +1,42 @@
+\begin{tikzpicture}[
+  x=0.88cm,
+  y=0.88cm,
+  every node/.style={font=\small},
+  site/.style={draw=gray!60, line width=0.35pt, fill=gray!4},
+  spot/.style={draw, rounded corners=1.5pt, thick, minimum width=1.72cm, minimum height=0.72cm, align=center},
+  current/.style={spot, fill=orange!24},
+  legal/.style={spot, fill=green!16},
+  limited/.style={spot, fill=gray!20, draw=gray!75},
+  ignored/.style={spot, fill=blue!5, draw=gray!65, dashed},
+  note/.style={draw, rounded corners=2pt, thick, fill=white, align=center},
+  arrow/.style={-Latex, thick}
+]
+  \foreach \x in {0,...,7} {
+    \foreach \y in {0,...,3} {
+      \draw[site] (\x,\y) rectangle ++(1,1);
+    }
+  }
+
+  \draw[red!70!black, dashed, very thick] (1.3,0.35) rectangle (6.7,3.65);
+  \draw[blue!70!black, dashed, thick] (4.0,1.5) circle[radius=1.55];
+
+  \node[current] (cur) at (4.0,1.5) {当前 gate};
+  \node[legal] (s1) at (3.0,2.5) {};
+  \node[legal] (s2) at (4.0,0.5) {};
+  \node[limited] (s3) at (6.0,0.5) {};
+  \node[ignored] (s4) at (1.0,2.5) {};
+
+  \draw[arrow, red!70!black] (6.85,3.15) -- (7.95,3.15);
+  \node[note, anchor=west] at (8.1,3.15) {局部搜索窗口};
+
+  \draw[arrow, blue!70!black] (5.15,2.45) -- (7.15,2.45);
+  \node[note, anchor=west] at (7.3,2.45) {最大位移约束};
+
+  \draw[arrow] (6.0,0.9) -- (7.15,1.15);
+  \node[note, anchor=west] at (7.3,1.15) {窗口内但\\位移过大};
+
+  \draw[arrow] (1.0,2.9) -- (-0.25,3.15);
+  \node[note, anchor=east] at (-0.4,3.15) {窗口外\\不参与评分};
+
+  \node[note, anchor=north west] at (0.0,-0.35) {\begin{tabular}{@{}l@{}}绿色 spot: 合法 whitespace 候选\\橙色 spot: 当前点始终保留\end{tabular}};
+\end{tikzpicture}

@@ -1,0 +1,39 @@
+\begin{tikzpicture}[
+  node distance=5mm and 10mm,
+  every node/.style={font=\small},
+  stage/.style={draw, rounded corners=2pt, thick, fill=blue!8, minimum width=4.35cm, minimum height=0.95cm, align=center},
+  focus/.style={stage, fill=orange!20},
+  aux/.style={stage, fill=green!12, minimum width=2.9cm},
+  decision/.style={draw, diamond, aspect=2.2, thick, fill=white, inner sep=1.2pt, align=center},
+  arrow/.style={-Latex, thick}
+]
+  \node[stage] (init) {初始化建模\\LEF/DEF/SPEF/Slack};
+  \node[stage, below=of init] (level) {按 level 逆序调度\\筛选关键重定位单元};
+  \node[focus, below=of level] (window) {局部窗口约束\\收集 whitespace 候选};
+  \node[focus, below=of window] (score) {统一评分与 top-$k$ 过滤};
+  \node[focus, below=of score] (proposal) {构造 net proposal\\联合赋值并提交 move};
+  \node[decision, below=8mm of proposal] (check) {仍有正收益\\且未收敛?};
+  \node[stage, below=10mm of check] (sizing) {后置 sizing sweep\\同 family upsizing};
+  \node[aux, right=of score] (gpu) {GPU 加速\\候选点评分};
+  \node[aux, below=of sizing] (out) {更新布局状态\\输出结果};
+
+  \draw[arrow] (init) -- (level);
+  \draw[arrow] (level) -- (window);
+  \draw[arrow] (window) -- (score);
+  \draw[arrow] (score) -- (proposal);
+  \draw[arrow] (proposal) -- (check);
+  \draw[arrow] (check) -- node[right] {否} (sizing);
+  \draw[arrow] (sizing) -- (out);
+  \draw[arrow, dashed] (gpu.west) -- (score.east);
+  \draw[arrow] (check.east) -- ++(1.35,0) |- (level.east);
+  \node[anchor=west] at ($(check.east)+(1.45,0.28)$) {\small 是};
+
+  \node[
+    draw,
+    dashed,
+    rounded corners=2pt,
+    thick,
+    fit=(level)(window)(score)(proposal)(check),
+    inner sep=5pt
+  ] {};
+\end{tikzpicture}

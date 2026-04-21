@@ -1,0 +1,23 @@
+\begin{tikzpicture}[
+  node distance=6mm and 7mm,
+  every node/.style={font=\small},
+  formula/.style={draw, rounded corners=2pt, thick, fill=blue!8, minimum width=10.6cm, minimum height=1.0cm, align=center},
+  term/.style={draw, rounded corners=2pt, thick, minimum width=3.2cm, minimum height=1.75cm, align=center},
+  hpwl/.style={term, fill=orange!20},
+  elmore/.style={term, fill=green!12},
+  disp/.style={term, fill=blue!6},
+  result/.style={draw, rounded corners=2pt, thick, fill=white, minimum width=5.4cm, minimum height=0.95cm, align=center},
+  arrow/.style={-Latex, thick}
+]
+  \node[formula] (score) {$\text{score}=\mathrm{HPWL}+w_e D_{\mathrm{elmore}}+w_d P_{\mathrm{disp}}$};
+
+  \node[elmore, below=10mm of score] (elmorebox) {Elmore 时序项\\近似关键路径\\RC 延迟};
+  \node[hpwl, left=of elmorebox] (hpwlbox) {HPWL 几何项\\约束线长与\\bbox 紧凑度};
+  \node[disp, right=of elmorebox] (dispbox) {位移惩罚项\\抑制远距离移动\\保持增量稳定};
+  \node[result, below=10mm of elmorebox] (topk) {低分更优\\用于 top-$k$ 过滤与 proposal 排序};
+
+  \draw[arrow] (hpwlbox.north) -- ($(score.south)+(-2.7mm,0)$);
+  \draw[arrow] (elmorebox.north) -- (score.south);
+  \draw[arrow] (dispbox.north) -- ($(score.south)+(2.7mm,0)$);
+  \draw[arrow] (score.east) -- ++(7mm,0) |- (topk.east);
+\end{tikzpicture}
