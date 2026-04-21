@@ -1,0 +1,20 @@
+\begin{tikzpicture}[
+  node distance=6mm and 8mm,
+  stage/.style={draw, rounded corners=2pt, minimum width=2.6cm, minimum height=1.0cm, align=center, font=\small, thick},
+  arrow/.style={-Latex, thick}
+]
+  \node[stage, fill=blue!8] (syn) {逻辑综合\\与时序约束};
+  \node[stage, fill=blue!8, right=of syn] (gp) {全局放置\\与初始优化};
+  \node[stage, fill=blue!8, right=of gp] (dp) {详细布局\\与合法化};
+  \node[stage, fill=orange!22, right=of dp, minimum width=3.2cm] (inc) {本文研究对象\\详细布局后增量优化};
+  \node[stage, fill=green!12, right=of inc] (route) {布线\\与寄生提取};
+  \node[stage, fill=green!12, right=of route] (signoff) {签核分析\\与收敛验证};
+
+  \draw[arrow] (syn) -- (gp);
+  \draw[arrow] (gp) -- (dp);
+  \draw[arrow] (dp) -- (inc);
+  \draw[arrow] (inc) -- (route);
+  \draw[arrow] (route) -- (signoff);
+
+  \node[draw, dashed, rounded corners=2pt, fit=(inc), inner sep=5pt, label={[font=\small]below:包含单元重定位、后置 sizing 与候选点评分热点加速}] {};
+\end{tikzpicture}

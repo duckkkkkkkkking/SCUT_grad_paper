@@ -1,0 +1,44 @@
+\documentclass[UTF8,12pt,oneside]{ctexbook}
+
+\usepackage[a4paper,margin=2.6cm]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{array}
+\usepackage{booktabs}
+\usepackage{caption}
+\usepackage{enumitem}
+\usepackage{graphicx}
+\usepackage{hyperref}
+\usepackage{longtable}
+\usepackage{multirow}
+\usepackage{subcaption}
+\usepackage{tikz}
+\usepackage{xcolor}
+\usetikzlibrary{arrows.meta,calc,fit,positioning,shapes.geometric}
+\usepackage[backend=biber,style=numeric,sorting=none]{biblatex}
+
+\input{frontmatter/metadata}
+\addbibresource{refs/references.bib}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=blue!50!black,
+  citecolor=blue!50!black,
+  urlcolor=blue!50!black
+}
+
+\setlength{\parindent}{2em}
+\linespread{1.35}
+
+\begin{document}
+
+\frontmatter
+\input{frontmatter/titlepage}
+\tableofcontents
+
+\mainmatter
+\include{chapters/ch01_introduction/chapter}
+
+\backmatter
+\printbibliography[heading=bibintoc,title={参考文献}]
+
+\end{document}

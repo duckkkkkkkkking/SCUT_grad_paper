@@ -1,0 +1,20 @@
+\begin{tikzpicture}[
+  node distance=6mm and 7mm,
+  box/.style={draw, rounded corners=2pt, minimum width=2.55cm, minimum height=0.95cm, align=center, font=\small, thick},
+  arrow/.style={-Latex, thick}
+]
+  \node[box, fill=blue!8] (model) {统一建模\\LEF/DEF/SPEF/Slack};
+  \node[box, fill=blue!8, right=of model] (level) {Levelize\\与关键单元筛选};
+  \node[box, fill=orange!20, right=of level] (relocate) {Relocate\\候选搜索与评分};
+  \node[box, fill=orange!20, right=of relocate] (sizing) {后置 Sizing\\门尺寸优化};
+  \node[box, fill=green!15, below=of relocate] (gpu) {GPU 加速\\候选点评分热点};
+  \node[box, fill=purple!12, left=of gpu] (iccad) {ICCAD\\placement 评价};
+  \node[box, fill=purple!12, right=of gpu] (mlcad) {MLCAD\\route 后 resize 评价};
+
+  \draw[arrow] (model) -- (level);
+  \draw[arrow] (level) -- (relocate);
+  \draw[arrow] (relocate) -- (sizing);
+  \draw[arrow] (relocate) -- (gpu);
+  \draw[arrow] (gpu) -- (iccad);
+  \draw[arrow] (gpu) -- (mlcad);
+\end{tikzpicture}
