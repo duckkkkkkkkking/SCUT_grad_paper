@@ -1,0 +1,51 @@
+\begin{tikzpicture}[
+  x=1cm,
+  y=1cm,
+  every node/.style={font=\small},
+  drv/.style={draw, rounded corners=2pt, thick, fill=orange!22, minimum width=1.2cm, minimum height=0.75cm, align=center},
+  sink/.style={draw, rounded corners=2pt, thick, fill=green!12, minimum width=1.15cm, minimum height=0.62cm, align=center},
+  junc/.style={circle, draw, thick, fill=white, minimum size=3.6mm, inner sep=0pt},
+  wire/.style={thick},
+  delay/.style={-Latex, thick, orange!80!black},
+  note/.style={draw, rounded corners=2pt, thick, fill=blue!6, align=center}
+]
+  \node[drv] (drv) at (0.4,1.8) {driver};
+  \node[junc] (n1) at (1.6,1.8) {};
+  \node[junc] (n2) at (3.0,1.8) {};
+  \node[junc] (n3) at (4.4,2.7) {};
+  \node[junc] (n4) at (4.4,1.8) {};
+  \node[junc] (n5) at (4.4,0.9) {};
+  \node[sink] (s1) at (5.8,2.7) {sink 1};
+  \node[sink] (s2) at (5.8,1.8) {sink 2};
+  \node[sink] (s3) at (5.8,0.9) {sink 3};
+
+  \draw[wire] (drv.east) -- node[above] {$R_0$} (n1);
+  \draw[wire] (n1) -- node[above] {$R_1$} (n2);
+  \draw[wire] (n2) -- node[above left] {$R_2$} (n3);
+  \draw[wire] (n2) -- node[above] {$R_3$} (n4);
+  \draw[wire] (n2) -- node[below left] {$R_4$} (n5);
+  \draw[wire] (n3) -- node[above] {$R_5$} (s1.west);
+  \draw[wire] (n4) -- node[above] {$R_6$} (s2.west);
+  \draw[wire] (n5) -- node[below] {$R_7$} (s3.west);
+
+  \draw[wire] (n1) -- ++(0,-0.18);
+  \draw[wire] ($(n1)+(-0.12,-0.18)$) -- ($(n1)+(0.12,-0.18)$);
+  \draw[wire] ($(n1)+(-0.12,-0.28)$) -- ($(n1)+(0.12,-0.28)$);
+  \node[anchor=west] at ($(n1)+(0.18,-0.24)$) {$C_1$};
+
+  \draw[wire] (n2) -- ++(0,-0.18);
+  \draw[wire] ($(n2)+(-0.12,-0.18)$) -- ($(n2)+(0.12,-0.18)$);
+  \draw[wire] ($(n2)+(-0.12,-0.28)$) -- ($(n2)+(0.12,-0.28)$);
+  \node[anchor=west] at ($(n2)+(0.18,-0.24)$) {$C_2$};
+
+  \node[anchor=north] at (s1.south) {$C_{s1}$};
+  \node[anchor=north] at (s2.south) {$C_{s2}$};
+  \node[anchor=north] at (s3.south) {$C_{s3}$};
+
+  \draw[delay] (drv.east) -- (n1) -- (n2) -- (n3) -- (s1.west);
+  \draw[delay, opacity=0.6] (n2) -- (n4) -- (s2.west);
+  \draw[delay, opacity=0.6] (n2) -- (n5) -- (s3.west);
+
+  \node[note] at (2.0,2.75) {先累积边的下游电容\\$C_{\downarrow}(e)$};
+  \node[note] at (2.4,0.2) {$t(s_k)=\sum\limits_{e\in P(s_k)} R_e\,C_{\downarrow}(e)$\\沿 driver 到 sink 路径传播延迟};
+\end{tikzpicture}

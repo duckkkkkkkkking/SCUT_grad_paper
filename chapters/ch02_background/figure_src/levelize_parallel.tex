@@ -1,0 +1,51 @@
+\begin{tikzpicture}[
+  x=1cm,
+  y=1cm,
+  every node/.style={font=\small},
+  cell/.style={draw, rounded corners=2pt, thick, fill=blue!8, minimum width=0.95cm, minimum height=0.6cm, align=center},
+  driver/.style={draw, rounded corners=2pt, thick, fill=orange!22, minimum width=1.0cm, minimum height=0.6cm, align=center},
+  sink/.style={draw, rounded corners=2pt, thick, fill=green!12, minimum width=0.95cm, minimum height=0.6cm, align=center},
+  conn/.style={-Latex, thick},
+  levelbox/.style={draw, dashed, rounded corners=2pt, thick, inner sep=4pt},
+  order/.style={-Latex, very thick, orange!80!black}
+]
+  \node[driver] (u7) at (0.4,2.2) {$u_7$};
+  \node[cell]   (u8) at (0.4,1.0) {$u_8$};
+
+  \node[cell]   (u5) at (2.0,2.6) {$u_5$};
+  \node[cell]   (u6) at (2.0,1.5) {$u_6$};
+  \node[cell]   (u9) at (2.0,0.4) {$u_9$};
+
+  \node[cell]   (u3) at (3.7,2.2) {$u_3$};
+  \node[cell]   (u4) at (3.7,0.9) {$u_4$};
+
+  \node[sink]   (u1) at (5.4,2.2) {$u_1$};
+  \node[sink]   (u2) at (5.4,0.9) {$u_2$};
+
+  \draw[conn] (u7) -- (u5);
+  \draw[conn] (u7) -- (u6);
+  \draw[conn] (u8) -- (u6);
+  \draw[conn] (u8) -- (u9);
+  \draw[conn] (u5) -- (u3);
+  \draw[conn] (u6) -- (u3);
+  \draw[conn] (u6) -- (u4);
+  \draw[conn] (u9) -- (u4);
+  \draw[conn] (u3) -- (u1);
+  \draw[conn] (u4) -- (u1);
+  \draw[conn] (u4) -- (u2);
+
+  \node[levelbox, fit=(u7)(u8), label=below:{Level 3}] (l3) {};
+  \node[levelbox, fit=(u5)(u6)(u9), label=below:{Level 2}] (l2) {};
+  \node[levelbox, fit=(u3)(u4), label=below:{Level 1}] (l1) {};
+  \node[levelbox, draw=orange!80!black, fit=(u1)(u2), label=below:{Level 0}] (l0) {};
+
+  \node[anchor=south, orange!80!black] at (l0.north) {同层并行};
+  \draw[order] (6.0,3.15) -- node[above] {下游优先处理顺序} (4.8,3.15);
+  \draw[order] (4.8,3.15) -- (3.2,3.15);
+  \draw[order] (3.2,3.15) -- (1.5,3.15);
+  \draw[order] (1.5,3.15) -- (0.0,3.15);
+  \node[anchor=south] at (4.8,3.18) {Level 0};
+  \node[anchor=south] at (3.2,3.18) {Level 1};
+  \node[anchor=south] at (1.5,3.18) {Level 2};
+  \node[anchor=south] at (0.0,3.18) {Level 3};
+\end{tikzpicture}

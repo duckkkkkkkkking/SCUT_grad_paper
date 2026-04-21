@@ -1,0 +1,165 @@
+\chapter{相关算法与原理基础}
+
+\section{详细布局后增量优化问题与数据表示}
+
+本文关注的是详细布局完成之后的增量优化问题。与全局放置阶段不同，此时标准单元已经被约束到离散的 row 和 site 结构之上，设计中可利用的空白空间通常较为零散，任何优化操作都必须同时满足实例不重叠、站位对齐、方向合法和最大位移受限等条件。在这一阶段，优化目标不再是重新构造全局布局，而是在保持原有物理结构基本稳定的前提下，通过小范围位置调整和尺寸替换改善时序、功耗与线长等综合指标\cite{ajayi2019openroad,lu2025contest}。
+
+从数据表示上看，本文采用的输入主要包括四类。第一类是 LEF 文件，它描述标准单元宏的尺寸、pin 方向和端口几何形状；第二类是 DEF 文件，它给出实例的实际放置坐标、方向、行结构以及网络连接关系；第三类是 SPEF 文件，它提供寄生电阻、电容及其节点连接信息；第四类是时序分析导出的 slack 记录与负裕量信息，用于识别关键网络和关键单元。对于后置 sizing，还需要额外结合库单元尺寸与负载信息建立候选尺寸集合。换言之，后续所有优化步骤都建立在“几何信息、连接关系、寄生参数与时序紧迫度”这四类数据的统一建模之上。
+
+在本文实现中，这一统一建模过程主要由四个初始化步骤构成：
+\texttt{BuildPinGeometryCache()}、\texttt{BuildNetModels()}、\texttt{BuildTimingReference()} 和 \texttt{BuildLevels()}。其核心思想是先把来自 LEF/DEF 的物理信息转换为可快速查询的实例与引脚几何模型，再把来自 SPEF/slack 的时序信息整理为网络级延迟参考、sink 延迟和关键性权重，最后通过层次化调度组织后续的 relocation 和 sizing 流程。这样做的优点在于，后续每一次候选点评分都不需要重新回溯原始文件，而是可以直接在内存中的统一模型上完成。
+
+\section{从 LEF/DEF 到器件几何建模、Bounding Box 与 HPWL}
+
+\subsection{基于 LEF 的宏尺寸与引脚几何中心建模}
+
+LEF 文件给出了标准单元宏的抽象几何定义，包括宏尺寸 \texttt{sizeX}、\texttt{sizeY} 以及每个 pin 的若干 port 矩形。对于本文的问题而言，仅知道 pin 名称是不够的，还需要把 pin 转换为可以参与线长和时序计算的几何坐标。为此，本文首先针对每个宏建立 pin 几何缓存：遍历该 pin 的全部 port 和矩形，取所有矩形的最小、最大边界，进而计算 pin 的几何中心
+\begin{equation}
+  x_{\text{pin}} = \frac{x_{\min} + x_{\max}}{2}, \qquad
+  y_{\text{pin}} = \frac{y_{\min} + y_{\max}}{2}.
+\end{equation}
+
+在代码实现中，\texttt{BuildPinGeometryCache()} 会把这一几何中心进一步转换为 DBU 单位下的整数坐标，并同时记录 pin 的方向属性和是否为信号 pin。若某个 pin 的 \texttt{use} 为 \texttt{POWER} 或 \texttt{GROUND}，则其不会参与后续的时序驱动重定位建模。除此之外，宏本身的宽度和高度也会在同一阶段转换为 \texttt{macro\_width\_dbu\_} 与 \texttt{macro\_height\_dbu\_}，为方向变换和候选位置合法性判断提供基础。
+
+\begin{figure}[htbp]
+  \centering
+  \input{chapters/ch02_background/figure_src/lef_def_modeling}
+  \caption{LEF/DEF 器件形状建模与 pin 几何中心提取示意}
+  \label{fig:ch2-lef-def-modeling}
+\end{figure}
+
+\subsection{基于 DEF 的实例状态与端点位置恢复}
+
+与 LEF 不同，DEF 记录的是具体设计实例在当前布局中的实际状态。对于每个组件，DEF 至少提供以下与本文密切相关的信息：实例名、所映射的宏类型、左下角坐标 $(x_0, y_0)$、朝向 \texttt{orient}、所在 row/site 以及其连接到哪些 net。对于顶层端口，DEF 还可能直接给出 pin 的矩形或 port 形状。因而，LEF 与 DEF 的关系可以概括为：LEF 提供“一个标准单元长什么样”，DEF 提供“这个实例现在放在什么位置、朝向如何、连接到哪些网络”。只有把两者结合起来，才能得到真正可参与 HPWL 和 Elmore 计算的端点绝对坐标。
+
+本文实现中，若一个 net terminal 属于顶层端口，则通过 \texttt{GetDefPinCenter()} 从 DEF 的 pin 矩形或 port 矩形中提取中心点；若 terminal 属于普通实例 pin，则先根据 \texttt{comp\_id -> macro\_id} 映射查到其 LEF 宏与 pin 几何中心，再结合 DEF 中的实例原点与方向信息恢复其绝对位置。这样一来，无论一个端点来自实例 pin 还是顶层端口，后续都可以统一表示为平面上的一个点。
+
+\subsection{orientation 下的坐标变换}
+
+标准单元在 DEF 中可能出现 \texttt{N}、\texttt{W}、\texttt{S}、\texttt{E}、\texttt{FN}、\texttt{FW}、\texttt{FS}、\texttt{FE} 等八种方向。若实例方向变化，pin 的绝对位置也会随之变化，因此不能直接将 LEF 中的局部坐标与实例原点相加。本文在 \texttt{TransformPoint()} 中实现了统一的方向变换函数。设实例原点为 $(x_0, y_0)$，宏宽高分别为 $w$ 和 $h$，pin 在宏内部的局部几何中心为 $(x_p, y_p)$，则在不同方向下，pin 的绝对坐标可表示为
+\begin{equation}
+  (x, y) = T_{\text{orient}}(x_0, y_0, w, h, x_p, y_p).
+\end{equation}
+
+例如，在 \texttt{N} 方向下有
+\begin{equation}
+  T_{N}(x_0, y_0, w, h, x_p, y_p) = (x_0 + x_p,\, y_0 + y_p),
+\end{equation}
+而在 \texttt{S} 方向下则变为
+\begin{equation}
+  T_{S}(x_0, y_0, w, h, x_p, y_p) = (x_0 + w - x_p,\, y_0 + h - y_p).
+\end{equation}
+其余六种方向则分别通过旋转和镜像组合得到。本文在 CPU 与 GPU 两条实现路径中都保留了这一统一变换逻辑，因此无论候选点评分发生在何处，几何语义都是一致的。
+
+\subsection{Bounding Box 的形成与 HPWL 计算}
+
+当一个 net 的所有端点位置都能够被恢复后，就可以构造其 Bounding Box。设该 net 的端点集合为 $\mathcal{T}$，则其在 $x$ 和 $y$ 方向上的边界分别为
+\begin{equation}
+  x_{\min} = \min_{t \in \mathcal{T}} x_t, \qquad
+  x_{\max} = \max_{t \in \mathcal{T}} x_t,
+\end{equation}
+\begin{equation}
+  y_{\min} = \min_{t \in \mathcal{T}} y_t, \qquad
+  y_{\max} = \max_{t \in \mathcal{T}} y_t.
+\end{equation}
+由此可得该 net 的半周长线长
+\begin{equation}
+  \mathrm{HPWL}(\mathcal{T}) = (x_{\max} - x_{\min}) + (y_{\max} - y_{\min}).
+  \label{eq:hpwl}
+\end{equation}
+
+在 \texttt{hpwlFunc.cpp} 中，\texttt{getBoxHPWL()} 正是基于这一思想实现的；在更新后的 CUDA 路径中，系统进一步把“除当前 gate 外其他 terminal 的 Bounding Box”预处理为每个 $(\text{gate}, \text{net})$ 对应的 \texttt{HpwlNetInfoGpu}，从而可以在 GPU 评分 kernel 内通过一次 \texttt{TransformPointGpu()} 和一组 \texttt{min/max} 操作在线恢复完整 HPWL，而不必在 CPU 上逐个 $(\text{gate}, \text{spot})$ 回调计算。
+
+\begin{figure}[htbp]
+  \centering
+  \input{chapters/ch02_background/figure_src/bbox_hpwl}
+  \caption{Bounding Box 的形成与 HPWL 计算示意}
+  \label{fig:ch2-bbox-hpwl}
+\end{figure}
+
+HPWL 被广泛用于放置和增量优化中的原因在于，它虽然不是精确布线长度，却具有三点重要优势。首先，其计算复杂度低，能够在大规模候选位置搜索中频繁调用；其次，它与端点几何分布直接相关，适合作为物理代价的快速代理；最后，它天然支持增量更新，特别适合本文这种“只在少量 gate 上尝试局部移动”的场景。因此，本文将 HPWL 作为候选点评分中的基础物理项，而不是等待真实布线后再进行精确评估。
+
+\section{从 SPEF/Slack 到 Elmore 时序近似模型}
+
+仅依赖 HPWL 仍不足以支撑时序驱动优化，因为同样的线长变化在不同 RC 结构、不同负载和不同关键性条件下，对时序的影响可能完全不同。因此，本文进一步利用 SPEF 和 slack 信息构建快速时序近似模型。SPEF 提供了网络的连接节点、寄生电容和寄生电阻信息，slack 记录则反映了各个端点的时序紧迫度与负裕量情况。两者结合之后，就可以在不调用完整 STA 的前提下，为每个网络建立可快速更新的近似延迟参考。
+
+在 \texttt{ElmoreEstimator::EstimateNet()} 中，系统首先从 SPEF 连接表中选择 driver。其优先级为：实例输出 pin 优先；若网络由主输入端驱动，则选择输入端口；若前两者都不可用，则退化为任意输出型连接。接着，程序基于 SPEF 的电阻边构建 RC 图，将节点电容初始化为地电容，并把耦合电容按一半分配到两端节点；对于接收端输入 pin，还会补加来自 load cap 的负载信息。随后，算法在电阻图上以 driver 为根执行 Dijkstra 搜索，得到每个节点到源点的最小电阻路径，并据此恢复一棵以 driver 为根的树结构。
+
+在得到父子关系后，算法分两步计算 Elmore delay。第一步自底向上累积下游电容：
+\begin{equation}
+  C_{\text{down}}(u) = C_{\text{node}}(u) + \sum_{v \in \mathrm{child}(u)} C_{\text{down}}(v).
+\end{equation}
+第二步自顶向下传播延迟：
+\begin{equation}
+  D(v) = D(\mathrm{parent}(v)) + R(\mathrm{parent}(v), v)\, C_{\text{down}}(v)\, s,
+  \label{eq:elmore-tree}
+\end{equation}
+其中 $s$ 为由 SPEF 单位换算得到的时间尺度因子。这样便得到每个 sink 的参考延迟以及网络的最大 sink 延迟。
+
+\begin{figure}[htbp]
+  \centering
+  \input{chapters/ch02_background/figure_src/elmore_rc_tree}
+  \caption{基于 RC 树的 Elmore 延迟传播示意}
+  \label{fig:ch2-elmore-tree}
+\end{figure}
+
+在 relocation 阶段，本文并不重新完整求解每个候选位置下的 RC 树，而是对 gate 的 incident timing edges 保存 \texttt{reference\_delay} 与 \texttt{current\_distance}。当 gate 被假设移动到候选位置 $(x,y)$ 时，系统使用
+\begin{equation}
+  D_{\text{cand}} = \sum_{e} D_{e}^{\text{ref}}
+  \cdot \frac{\mathrm{dist}_{e}(x,y)}{\max(1,\mathrm{dist}_{e}^{\text{curr}})}
+\end{equation}
+的形式估计相对延迟变化。这种写法本质上将 Elmore delay 近似为“参考延迟乘以距离比例”的快速更新模型。相比每次候选点评分都调用完整 STA，它能显著降低计算开销；相比只使用 HPWL，它又引入了更加直接的时序敏感性。因此，Elmore 模型在本文中承担的是“快速时序代理”的角色，而不是最终签核级时序分析。
+
+\section{Levelize 分层算法与并行优化依据}
+
+\subsection{第一层实例的构造方式}
+
+为了使后续的增量优化具备清晰的处理顺序，本文首先对组合逻辑进行 levelize。\texttt{scanFirstLevel()} 的任务是识别第一层实例，其实现过程并不是简单地寻找与输入端口相连的所有 gate，而是分两步完成。第一步遍历全部 net，若某个网络上存在 DEF 顶层 pin，且该 pin 的方向为 \texttt{INPUT} 或 \texttt{INOUT}，则先把该网络上连接到的全部实例加入候选集合；第二步再次遍历全部 net，若某条网络上除了候选实例外还出现了来自其他未入层实例的输出 pin，则将该网络相关实例从第一层集合中移除。经过这一步过滤后，保留下来的第一层实例更接近“直接受主输入驱动、且不会被内部组合输出反向干扰”的组合逻辑单元。
+
+这一实现说明，本文的 levelize 不是纯抽象拓扑排序，而是结合了端口方向、实例类型和实际网络连接的工程化分层。其目的并不是追求理论上唯一的层次划分，而是为后续增量优化构造一个“足够稳定且符合时序传播方向”的调度顺序。
+
+\subsection{后续层的递归扩展方式}
+
+在获得第一层实例后，\texttt{scanregularLevel(previousLevelInst, currentLevel)} 以递归方式构造更深层的 gate 集合。对每一条网络，程序会检查两个条件。其一，该网络上是否存在属于已知历史层集合的输出 pin；其二，该网络上是否存在不属于历史层集合、且属于 \texttt{NON\_FF\_OUTPUT\_PIN\_TYPES} 的内部输出 pin。只有当前者成立而后者不成立时，系统才认为这条网络可以把上一层的信号稳定地传播到下一层。随后，算法把该网络上所有尚未出现在历史层集合中、且 pin 类型属于输入型的实例加入当前层 \texttt{currentLevelInst}，再将其与历史层做并集，递归扩展到 \texttt{currentLevel + 1}。
+
+这一递归过程会持续到某一层不再产生新的实例为止。最终，\texttt{leveledInst} 保存了“层号 $\rightarrow$ 实例名集合”的映射，\texttt{BuildLevels()} 再将实例名转换为组件编号，形成真正用于后续 \texttt{ProcessLevel()} 调用的 \texttt{level\_instances\_}。在这一结构下，level 数值越大，表示实例越靠近拓扑下游、距离主输入越远。
+
+\subsection{下游优先与同层并行的原因}
+
+\texttt{SortedLevels()} 会对全部层号按降序排序，因此 relocation 和 sizing 的处理顺序均为“先大 level，后小 level”。也就是说，系统会先处理更下游的 gate，再逐步回到上游。这种逆拓扑调度有两层考虑。第一，下游 gate 往往更接近时序终点，其局部延迟与连线变化对 WNS/TNS 更敏感，优先处理它们更符合时序修复的目标。第二，如果先大范围调整上游 gate，则会同时改变多个后继网络的几何和时序参考，导致下游 gate 在被评估时所依赖的邻接信息反复变化；按逆拓扑顺序处理，可以先固定关键 sink 一侧的局部结构，再回到源侧逐步修正，从而减小优化过程中的参考扰动。
+
+与此相对应，同一 level 内的 gate 可以作为一个处理批次并行优化。这里的“可并行”并不是指它们在物理上绝对没有任何共享资源，而是指在该层次划分下，它们之间不再存在明显的直接组合驱动依赖，因此其 gate model 构建、候选位置收集和候选点评分可以在相同阶段并行展开。本文在 \texttt{ProcessLevel()} 中正是利用这一性质，通过 OpenMP 并行构建 gate model、并行收集 candidate spots，并在 GPU 模式下进一步批量评分，从而把 levelize 结果真正转化为实现层面的并行调度基础。
+
+\begin{figure}[htbp]
+  \centering
+  \input{chapters/ch02_background/figure_src/levelize_parallel}
+  \caption{Levelize 分层与“下游优先、同层并行”调度示意}
+  \label{fig:ch2-levelize}
+\end{figure}
+
+\section{相关算法基础：Prim-Dijkstra、Steinerize、MCMF 与 Greedy}
+
+\subsection{Prim-Dijkstra 与 Steinerize}
+
+在线长和时序估计中，树拓扑的选择会直接影响 RC 分布和源到汇的路径长度。Prim 算法更偏向最小生成树，强调总线长；Dijkstra 算法更偏向最短路径树，强调源到各 sink 的半径。Prim-Dijkstra 则通过在两者之间引入权衡参数 $\alpha$，构造兼顾成本和路径长度的路由树\cite{alpert1995primdijkstra}。在本文仓库的 \texttt{pd.cpp} 中，\texttt{primDijkstra()} 会先以 driver 为根构造 spanning tree，再执行 \texttt{steinerize()} 在相邻边对之间寻找可提升的 Steiner 点，最后通过 \texttt{splitDegree4Nodes()} 把高于 3 度的节点拆分为符合 Flute 风格的树结构\cite{chu2008flute}。
+
+\begin{figure}[htbp]
+  \centering
+  \input{chapters/ch02_background/figure_src/prim_dijkstra}
+  \caption{Prim-Dijkstra 与 Steinerize 权衡示意}
+  \label{fig:ch2-prim-dijkstra}
+\end{figure}
+
+需要说明的是，Prim-Dijkstra 相关代码更适合作为本文的相关算法基础和布线/时序树建模背景，而不是当前 ICCAD 主 benchmark relocation 主流程的核心执行路径。本文在 relocation 阶段真正使用的物理代价仍以 Bounding Box/HPWL 和基于 incident edges 的 Elmore 近似为主，但理解 Prim-Dijkstra 有助于解释为什么“总线长最小”和“关键路径最短”往往不能同时满足，以及为什么需要在后续优化中引入时序驱动权重。
+
+\subsection{最小费用最大流与贪心分配}
+
+在单个 gate 完成候选点评分之后，系统仍然需要解决“多个 gate 如何共享有限 whitespace spot”的联合决策问题。若直接让每个 gate 选择自身最优位置，往往会产生位置冲突或破坏关键网络的整体收益。因此，本文在方法上引入了两类联合移动决策基础。
+
+第一类是最小费用最大流（MCMF）。它将候选移动建模为 gate 与 spot 之间的二部图分配问题，边容量用于限制每个 gate 只能被分配一个位置、每个 spot 只能被一个 gate 占用，边费用则来源于候选移动对目标函数的影响。通过求解最小费用最大流，可以在满足容量约束的前提下获得一组全局一致的移动方案。第二类是贪心分配（Greedy）。它先对候选移动按收益排序，再逐一尝试接受不冲突的移动，必要时配合局部交换与冲突检测来改善结果。与 MCMF 相比，Greedy 的全局性较弱，但控制流更轻，更适合与 GPU 友好的候选点评分路线结合。
+
+从章节安排上看，本章只把 MCMF 和 Greedy 作为后续方法的算法基础进行说明；第 3 章将结合本文具体的 net proposal 构造方式讨论它们如何参与 relocation 决策，第 4 章则进一步讨论哪一类流程更适合与 GPU 批量评分协同。
+
+\section{本章小结}
+
+本章从实现所依赖的数据与算法出发，系统说明了本文后续优化流程的理论基础。首先，LEF/DEF 共同定义了实例尺寸、pin 几何中心、端口位置和方向变换规则，使得端点绝对坐标、Bounding Box 与 HPWL 可以被快速恢复；其次，SPEF/slack 提供了构建 Elmore 时序近似模型所需的寄生与关键性信息；再次，levelize 把组合逻辑组织为具有明确处理顺序的层次结构，并进一步支撑“下游优先、同层并行”的调度策略；最后，Prim-Dijkstra、Steinerize、MCMF 与 Greedy 则为后续的网络建模和联合移动决策提供了相关算法基础。基于这些原理，第 3 章将进一步展开本文的增量式协同优化方法，按照“建模、levelize、relocate、sizing”的主线说明具体实现。

@@ -1,0 +1,49 @@
+\begin{tikzpicture}[
+  x=1cm,
+  y=1cm,
+  every node/.style={font=\small},
+  panel/.style={draw, rounded corners=2pt, thick},
+  term/.style={circle, draw, thick, fill=blue!10, minimum size=4.6mm, inner sep=0pt},
+  drv/.style={circle, draw, thick, fill=orange!22, minimum size=5mm, inner sep=0pt},
+  steiner/.style={circle, draw, thick, fill=green!18, minimum size=3.8mm, inner sep=0pt},
+  grid/.style={densely dashed, gray!60},
+  treea/.style={thick, blue!70!black},
+  treeb/.style={thick, red!70!black},
+  ann/.style={draw, rounded corners=2pt, thick, fill=orange!8, align=center}
+]
+  \node[anchor=west] at (-0.2,3.35) {\textbf{Prim-Dijkstra / Steinerize 权衡}};
+
+  \draw[panel] (-0.35,-0.15) rectangle (3.55,3.05);
+  \draw[grid] (0.0,0.1) grid[xstep=0.7,ystep=0.7] (3.2,2.7);
+  \node[anchor=west] at (0.1,2.82) {$\alpha$ 较大: 偏 Dijkstra};
+  \node[drv, label=below:{driver}] (d1) at (0.35,0.45) {};
+  \node[term, label=below:{pin 1}] (a1) at (1.55,0.55) {};
+  \node[term, label=left:{pin 2}] (a2) at (1.35,2.15) {};
+  \node[term, label=above:{pin 3}] (a3) at (2.75,2.35) {};
+  \node[term, label=right:{pin 4}] (a4) at (2.65,1.30) {};
+  \draw[treea] (d1) -- (a1);
+  \draw[treea] (d1) -- (1.00,1.35) -- (a2);
+  \draw[treea] (d1) -- (1.35,0.95) -- (a4);
+  \draw[treea] (a4) -- (a3);
+  \node[ann] at (1.70,-0.45) {源到各 pin 路径更短\\共享段相对较少};
+
+  \draw[panel] (4.15,-0.15) rectangle (8.05,3.05);
+  \draw[grid] (4.5,0.1) grid[xstep=0.7,ystep=0.7] (7.7,2.7);
+  \node[anchor=west] at (4.6,2.82) {$\alpha$ 较小 + Steinerize};
+  \node[drv, label=below:{driver}] (d2) at (4.85,0.45) {};
+  \node[term, label=below:{pin 1}] (b1) at (6.05,0.55) {};
+  \node[term, label=left:{pin 2}] (b2) at (5.85,2.15) {};
+  \node[term, label=above:{pin 3}] (b3) at (7.25,2.35) {};
+  \node[term, label=right:{pin 4}] (b4) at (7.15,1.30) {};
+  \node[steiner, label=above:{Steiner 点}] (s1) at (5.45,1.45) {};
+  \node[steiner] (s2) at (6.35,1.45) {};
+  \draw[treeb] (d2) -- (5.45,0.45) -- (s1);
+  \draw[treeb] (s1) -- (b2);
+  \draw[treeb] (s1) -- (s2);
+  \draw[treeb] (s2) -- (b4);
+  \draw[treeb] (s2) -- (b3);
+  \draw[treeb] (5.45,0.45) -- (b1);
+  \node[ann] at (6.10,-0.45) {共享干线更多\\总线长更低};
+
+  \draw[-Latex, very thick, orange!80!black] (3.7,1.45) -- node[above, align=center] {在路径长度与总线长之间折中} (4.0,1.45);
+\end{tikzpicture}
