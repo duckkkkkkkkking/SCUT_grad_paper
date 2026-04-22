@@ -13,31 +13,31 @@
   
   <!-- Source -->
   <rect x="20" y="80" width="80" height="60" rx="5" fill="#FCE5CD" stroke="#E69138" stroke-width="1.5"/>
-  <text x="60" y="115" text-anchor="middle" font-size="12" font-family="sans-serif">source</text>
+  <text x="60" y="115" text-anchor="middle" font-size="12" font-family="Noto Sans CJK SC, DejaVu Sans, sans-serif">source</text>
   
   <!-- Gate 节点 -->
   <circle cx="200" cy="50" r="12" fill="#E8F0FE" stroke="#4A86E8" stroke-width="1.5"/>
-  <text x="200" y="55" text-anchor="middle" font-size="11" font-family="sans-serif">g₁</text>
+  <text x="200" y="55" text-anchor="middle" font-size="11" font-family="Noto Sans CJK SC, DejaVu Sans, sans-serif">g₁</text>
   
   <circle cx="200" cy="110" r="12" fill="#E8F0FE" stroke="#4A86E8" stroke-width="1.5"/>
-  <text x="200" y="115" text-anchor="middle" font-size="11" font-family="sans-serif">g₂</text>
+  <text x="200" y="115" text-anchor="middle" font-size="11" font-family="Noto Sans CJK SC, DejaVu Sans, sans-serif">g₂</text>
   
   <circle cx="200" cy="170" r="12" fill="#E8F0FE" stroke="#4A86E8" stroke-width="1.5"/>
-  <text x="200" y="175" text-anchor="middle" font-size="11" font-family="sans-serif">g₃</text>
+  <text x="200" y="175" text-anchor="middle" font-size="11" font-family="Noto Sans CJK SC, DejaVu Sans, sans-serif">g₃</text>
   
   <!-- Spot 节点 -->
   <circle cx="450" cy="50" r="12" fill="#D9E2D7" stroke="#6AA84F" stroke-width="1.5"/>
-  <text x="450" y="55" text-anchor="middle" font-size="11" font-family="sans-serif">s₁</text>
+  <text x="450" y="55" text-anchor="middle" font-size="11" font-family="Noto Sans CJK SC, DejaVu Sans, sans-serif">s₁</text>
   
   <circle cx="450" cy="110" r="12" fill="#D9E2D7" stroke="#6AA84F" stroke-width="1.5"/>
-  <text x="450" y="115" text-anchor="middle" font-size="11" font-family="sans-serif">s₂</text>
+  <text x="450" y="115" text-anchor="middle" font-size="11" font-family="Noto Sans CJK SC, DejaVu Sans, sans-serif">s₂</text>
   
   <circle cx="450" cy="170" r="12" fill="#D9E2D7" stroke="#6AA84F" stroke-width="1.5"/>
-  <text x="450" y="175" text-anchor="middle" font-size="11" font-family="sans-serif">s₃</text>
+  <text x="450" y="175" text-anchor="middle" font-size="11" font-family="Noto Sans CJK SC, DejaVu Sans, sans-serif">s₃</text>
   
   <!-- Sink -->
   <rect x="620" y="80" width="80" height="60" rx="5" fill="#EAD1DC" stroke="#A64D79" stroke-width="1.5"/>
-  <text x="660" y="115" text-anchor="middle" font-size="12" font-family="sans-serif">sink</text>
+  <text x="660" y="115" text-anchor="middle" font-size="12" font-family="Noto Sans CJK SC, DejaVu Sans, sans-serif">sink</text>
   
   <!-- Source 到 Gate 的边 -->
   <line x1="100" y1="110" x2="188" y2="50" stroke="#999" stroke-width="1.2"/>
@@ -52,27 +52,27 @@
   <!-- Gate 到 Spot 的边和费用 -->
   <line x1="212" y1="50" x2="438" y2="50" stroke="#999" stroke-width="1.2"/>
   <rect x="305" y="38" width="40" height="16" fill="white"/>
-  <text x="325" y="50" text-anchor="middle" font-size="10" font-family="sans-serif">2.4</text>
+  <text x="325" y="50" text-anchor="middle" font-size="10" font-family="Noto Sans CJK SC, DejaVu Sans, sans-serif">2.4</text>
   
   <line x1="212" y1="50" x2="438" y2="110" stroke="#999" stroke-width="1.2"/>
   <rect x="305" y="70" width="40" height="16" fill="white"/>
-  <text x="325" y="82" text-anchor="middle" font-size="10" font-family="sans-serif">1.1</text>
+  <text x="325" y="82" text-anchor="middle" font-size="10" font-family="Noto Sans CJK SC, DejaVu Sans, sans-serif">1.1</text>
   
   <line x1="212" y1="110" x2="438" y2="50" stroke="#999" stroke-width="1.2"/>
   <rect x="240" y="65" width="40" height="16" fill="white"/>
-  <text x="260" y="77" text-anchor="middle" font-size="10" font-family="sans-serif">0.8</text>
+  <text x="260" y="77" text-anchor="middle" font-size="10" font-family="Noto Sans CJK SC, DejaVu Sans, sans-serif">0.8</text>
   
   <line x1="212" y1="110" x2="438" y2="170" stroke="#999" stroke-width="1.2"/>
   <rect x="305" y="130" width="40" height="16" fill="white"/>
-  <text x="325" y="142" text-anchor="middle" font-size="10" font-family="sans-serif">1.6</text>
+  <text x="325" y="142" text-anchor="middle" font-size="10" font-family="Noto Sans CJK SC, DejaVu Sans, sans-serif">1.6</text>
   
   <line x1="212" y1="170" x2="438" y2="110" stroke="#999" stroke-width="1.2"/>
   <rect x="240" y="135" width="40" height="16" fill="white"/>
-  <text x="260" y="147" text-anchor="middle" font-size="10" font-family="sans-serif">1.4</text>
+  <text x="260" y="147" text-anchor="middle" font-size="10" font-family="Noto Sans CJK SC, DejaVu Sans, sans-serif">1.4</text>
   
   <line x1="212" y1="170" x2="438" y2="170" stroke="#999" stroke-width="1.2"/>
   <rect x="305" y="170" width="40" height="16" fill="white"/>
-  <text x="325" y="182" text-anchor="middle" font-size="10" font-family="sans-serif">0.9</text>
+  <text x="325" y="182" text-anchor="middle" font-size="10" font-family="Noto Sans CJK SC, DejaVu Sans, sans-serif">0.9</text>
   
   <!-- 流路径高亮 -->
   <line x1="100" y1="110" x2="188" y2="50" stroke="#E69138" stroke-width="2.5" marker-end="url(#arrow-orange)"/>
@@ -89,5 +89,5 @@
   
   <!-- 底部说明 -->
   <rect x="150" y="210" width="450" height="25" rx="4" fill="#E8F0FE" stroke="#4A86E8" stroke-width="0.8"/>
-  <text x="375" y="227" text-anchor="middle" font-size="10" font-family="sans-serif">Source / Gate / Spot / Sink 构成 gate-spot 二部图</text>
+  <text x="375" y="227" text-anchor="middle" font-size="10" font-family="Noto Sans CJK SC, DejaVu Sans, sans-serif">Source / Gate / Spot / Sink 构成 gate-spot 二部图</text>
 </svg>

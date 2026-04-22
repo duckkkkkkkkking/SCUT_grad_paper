@@ -1,4 +1,4 @@
-\documentclass[UTF8,12pt,oneside]{ctexbook}
+\documentclass[UTF8,12pt,oneside,fontset=none]{ctexbook}
 
 \usepackage[a4paper,margin=2.6cm]{geometry}
 \usepackage{amsmath,amssymb}
@@ -10,12 +10,18 @@
 \usepackage{hyperref}
 \usepackage{longtable}
 \usepackage{multirow}
+\usepackage{silence}
 \usepackage{subcaption}
-\usepackage{svg}
+\WarningFilter{transparent}{Loading aborted}
+\usepackage[inkscapelatex=false]{svg}
 \usepackage{tikz}
 \usepackage{xcolor}
 \usetikzlibrary{arrows.meta,calc,fit,positioning,shapes.geometric}
 \usepackage[backend=biber,style=numeric,sorting=none]{biblatex}
+
+\setCJKmainfont[AutoFakeSlant=0.2]{Noto Serif CJK SC}
+\setCJKsansfont{Noto Sans CJK SC}
+\setCJKmonofont{Noto Sans Mono CJK SC}
 
 \input{frontmatter/metadata}
 \addbibresource{refs/references.bib}
@@ -27,7 +33,12 @@
   urlcolor=blue!50!black
 }
 
+\svgsetup{
+  inkscapeexe={./scripts/inkscape}
+}
+
 \setlength{\parindent}{2em}
+\emergencystretch=2em
 \linespread{1.35}
 
 \begin{document}

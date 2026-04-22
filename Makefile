@@ -4,7 +4,7 @@ MAIN    ?= main.tex
 .PHONY: all clean distclean
 
 all:
-	$(LATEXMK) -xelatex $(MAIN)
+	$(LATEXMK) -xelatex -shell-escape $(MAIN)
 
 clean:
 	-$(LATEXMK) -c $(MAIN)

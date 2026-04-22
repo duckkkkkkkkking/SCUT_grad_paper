@@ -14,23 +14,23 @@
   <!-- 第一行：主要流程 -->
   <!-- 统一建模 -->
   <rect x="30" y="40" width="140" height="55" rx="4" fill="#E8F0FE" stroke="#4A86E8" stroke-width="1.5"/>
-  <text x="100" y="62" text-anchor="middle" font-size="13" font-family="sans-serif">统一建模</text>
-  <text x="100" y="80" text-anchor="middle" font-size="13" font-family="sans-serif">LEF/DEF/SPEF/Slack</text>
+  <text x="100" y="62" text-anchor="middle" font-size="13" font-family="Noto Sans CJK SC, DejaVu Sans, sans-serif">统一建模</text>
+  <text x="100" y="80" text-anchor="middle" font-size="13" font-family="Noto Sans CJK SC, DejaVu Sans, sans-serif">LEF/DEF/SPEF/Slack</text>
   
   <!-- Levelize -->
   <rect x="200" y="40" width="140" height="55" rx="4" fill="#E8F0FE" stroke="#4A86E8" stroke-width="1.5"/>
-  <text x="270" y="62" text-anchor="middle" font-size="13" font-family="sans-serif">Levelize</text>
-  <text x="270" y="80" text-anchor="middle" font-size="13" font-family="sans-serif">与关键单元筛选</text>
+  <text x="270" y="62" text-anchor="middle" font-size="13" font-family="Noto Sans CJK SC, DejaVu Sans, sans-serif">Levelize</text>
+  <text x="270" y="80" text-anchor="middle" font-size="13" font-family="Noto Sans CJK SC, DejaVu Sans, sans-serif">与关键单元筛选</text>
   
   <!-- Relocate -->
   <rect x="370" y="40" width="140" height="55" rx="4" fill="#FCE5CD" stroke="#E69138" stroke-width="1.5"/>
-  <text x="440" y="62" text-anchor="middle" font-size="13" font-family="sans-serif">Relocate</text>
-  <text x="440" y="80" text-anchor="middle" font-size="13" font-family="sans-serif">候选搜索与评分</text>
+  <text x="440" y="62" text-anchor="middle" font-size="13" font-family="Noto Sans CJK SC, DejaVu Sans, sans-serif">Relocate</text>
+  <text x="440" y="80" text-anchor="middle" font-size="13" font-family="Noto Sans CJK SC, DejaVu Sans, sans-serif">候选搜索与评分</text>
   
   <!-- Sizing -->
   <rect x="540" y="40" width="140" height="55" rx="4" fill="#FCE5CD" stroke="#E69138" stroke-width="1.5"/>
-  <text x="610" y="62" text-anchor="middle" font-size="13" font-family="sans-serif">后置 Sizing</text>
-  <text x="610" y="80" text-anchor="middle" font-size="13" font-family="sans-serif">门尺寸优化</text>
+  <text x="610" y="62" text-anchor="middle" font-size="13" font-family="Noto Sans CJK SC, DejaVu Sans, sans-serif">后置 Sizing</text>
+  <text x="610" y="80" text-anchor="middle" font-size="13" font-family="Noto Sans CJK SC, DejaVu Sans, sans-serif">门尺寸优化</text>
   
   <!-- 箭头：水平 -->
   <line x1="170" y1="67" x2="200" y2="67" stroke="#666" stroke-width="1.5" marker-end="url(#arrow)"/>
@@ -40,18 +40,18 @@
   <!-- 第二行：评价和加速 -->
   <!-- GPU加速 -->
   <rect x="370" y="140" width="140" height="55" rx="4" fill="#D9E2D7" stroke="#6AA84F" stroke-width="1.5"/>
-  <text x="440" y="162" text-anchor="middle" font-size="13" font-family="sans-serif">GPU 加速</text>
-  <text x="440" y="180" text-anchor="middle" font-size="13" font-family="sans-serif">候选点评分热点</text>
+  <text x="440" y="162" text-anchor="middle" font-size="13" font-family="Noto Sans CJK SC, DejaVu Sans, sans-serif">GPU 加速</text>
+  <text x="440" y="180" text-anchor="middle" font-size="13" font-family="Noto Sans CJK SC, DejaVu Sans, sans-serif">候选点评分热点</text>
   
   <!-- ICCAD评价 -->
   <rect x="180" y="230" width="140" height="55" rx="4" fill="#EAD1DC" stroke="#A64D79" stroke-width="1.5"/>
-  <text x="250" y="252" text-anchor="middle" font-size="13" font-family="sans-serif">ICCAD</text>
-  <text x="250" y="270" text-anchor="middle" font-size="13" font-family="sans-serif">placement 评价</text>
+  <text x="250" y="252" text-anchor="middle" font-size="13" font-family="Noto Sans CJK SC, DejaVu Sans, sans-serif">ICCAD</text>
+  <text x="250" y="270" text-anchor="middle" font-size="13" font-family="Noto Sans CJK SC, DejaVu Sans, sans-serif">placement 评价</text>
   
   <!-- MLCAD评价 -->
   <rect x="540" y="230" width="140" height="55" rx="4" fill="#EAD1DC" stroke="#A64D79" stroke-width="1.5"/>
-  <text x="610" y="252" text-anchor="middle" font-size="13" font-family="sans-serif">MLCAD</text>
-  <text x="610" y="270" text-anchor="middle" font-size="13" font-family="sans-serif">route 后 resize 评价</text>
+  <text x="610" y="252" text-anchor="middle" font-size="13" font-family="Noto Sans CJK SC, DejaVu Sans, sans-serif">MLCAD</text>
+  <text x="610" y="270" text-anchor="middle" font-size="13" font-family="Noto Sans CJK SC, DejaVu Sans, sans-serif">route 后 resize 评价</text>
   
   <!-- 箭头：Relocate到GPU -->
   <line x1="440" y1="95" x2="440" y2="140" stroke="#666" stroke-width="1.5" marker-end="url(#arrow)"/>

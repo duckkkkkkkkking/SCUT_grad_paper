@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+input=""
+output=""
+
+for arg in "$@"; do
+  case "$arg" in
+    --file=*)
+      input="${arg#--file=}"
+      input="${input%\"}"
+      input="${input#\"}"
+      ;;
+    --export-pdf=*)
+      output="${arg#--export-pdf=}"
+      output="${output%\"}"
+      output="${output#\"}"
+      ;;
+  esac
+done
+
+if [[ -z "$input" || -z "$output" ]]; then
+  echo "inkscape wrapper: unsupported arguments: $*" >&2
+  exit 2
+fi
+
+exec cairosvg -f pdf -o "$output" "$input"

@@ -21,12 +21,12 @@ SCUT_grad_paper/
 
 ## 构建方式
 
-推荐使用 `xelatex + biber + xelatex + xelatex`。
+推荐使用 `xelatex + biber + xelatex + xelatex`，并开启 `-shell-escape` 以支持 `svg` 图片导出。
 
 如果本机装有 `latexmk`，可直接运行：
 
 ```bash
-latexmk -xelatex main.tex
+latexmk -xelatex -shell-escape main.tex
 ```
 
 如果后续需要分章节扩写，请继续沿用以下约定：

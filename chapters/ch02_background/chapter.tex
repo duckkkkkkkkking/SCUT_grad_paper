@@ -7,7 +7,7 @@
 从数据表示上看，本文采用的输入主要包括四类。第一类是 LEF 文件，它描述标准单元宏的尺寸、pin 方向和端口几何形状；第二类是 DEF 文件，它给出实例的实际放置坐标、方向、行结构以及网络连接关系；第三类是 SPEF 文件，它提供寄生电阻、电容及其节点连接信息；第四类是时序分析导出的 slack 记录与负裕量信息，用于识别关键网络和关键单元。对于后置 sizing，还需要额外结合库单元尺寸与负载信息建立候选尺寸集合。换言之，后续所有优化步骤都建立在“几何信息、连接关系、寄生参数与时序紧迫度”这四类数据的统一建模之上。
 
 在本文实现中，这一统一建模过程主要由四个初始化步骤构成：
-\texttt{BuildPinGeometryCache()}、\texttt{BuildNetModels()}、\texttt{BuildTimingReference()} 和 \texttt{BuildLevels()}。其核心思想是先把来自 LEF/DEF 的物理信息转换为可快速查询的实例与引脚几何模型，再把来自 SPEF/slack 的时序信息整理为网络级延迟参考、sink 延迟和关键性权重，最后通过层次化调度组织后续的 relocation 和 sizing 流程。这样做的优点在于，后续每一次候选点评分都不需要重新回溯原始文件，而是可以直接在内存中的统一模型上完成。
+\texttt{BuildPin\allowbreak Geometry\allowbreak Cache()}\allowbreak、\texttt{BuildNet\allowbreak Models()}\allowbreak、\texttt{BuildTiming\allowbreak Reference()}\allowbreak 和 \texttt{BuildLevels()}。其核心思想是先把来自 LEF/DEF 的物理信息转换为可快速查询的实例与引脚几何模型，再把来自 SPEF/slack 的时序信息整理为网络级延迟参考、sink 延迟和关键性权重，最后通过层次化调度组织后续的 relocation 和 sizing 流程。这样做的优点在于，后续每一次候选点评分都不需要重新回溯原始文件，而是可以直接在内存中的统一模型上完成。
 
 \section{从 LEF/DEF 到器件几何建模、Bounding Box 与 HPWL}
 
@@ -23,7 +23,7 @@ LEF 文件给出了标准单元宏的抽象几何定义，包括宏尺寸 \textt
 
 \begin{figure}[htbp]
   \centering
-  \includegraphics[width=\textwidth]{chapters/ch02_background/figures/lef_def_modeling.pdf}
+  \includesvg[width=\textwidth]{chapters/ch02_background/figures/lef_def_modeling.svg}
   \caption{LEF/DEF 器件形状建模与 pin 几何中心提取示意}
   \label{fig:ch2-lef-def-modeling}
 \end{figure}
@@ -72,7 +72,7 @@ LEF 文件给出了标准单元宏的抽象几何定义，包括宏尺寸 \textt
 
 \begin{figure}[htbp]
   \centering
-  \includegraphics[width=\textwidth]{chapters/ch02_background/figures/bbox_hpwl.pdf}
+  \includesvg[width=\textwidth]{chapters/ch02_background/figures/bbox_hpwl.svg}
   \caption{Bounding Box 的形成与 HPWL 计算示意}
   \label{fig:ch2-bbox-hpwl}
 \end{figure}
@@ -98,7 +98,7 @@ HPWL 被广泛用于放置和增量优化中的原因在于，它虽然不是精
 
 \begin{figure}[htbp]
   \centering
-  \includegraphics[width=\textwidth]{chapters/ch02_background/figures/elmore_rc_tree.pdf}
+  \includesvg[width=\textwidth]{chapters/ch02_background/figures/elmore_rc_tree.svg}
   \caption{基于 RC 树的 Elmore 延迟传播示意}
   \label{fig:ch2-elmore-tree}
 \end{figure}
@@ -132,7 +132,7 @@ HPWL 被广泛用于放置和增量优化中的原因在于，它虽然不是精
 
 \begin{figure}[htbp]
   \centering
-  \includegraphics[width=\textwidth]{chapters/ch02_background/figures/levelize_parallel.pdf}
+  \includesvg[width=\textwidth]{chapters/ch02_background/figures/levelize_parallel.svg}
   \caption{Levelize 分层与"下游优先、同层并行"调度示意}
   \label{fig:ch2-levelize}
 \end{figure}
@@ -160,7 +160,7 @@ HPWL 被广泛用于放置和增量优化中的原因在于，它虽然不是精
 \end{equation}
 这样一来，算法在每一步选择父节点时都同时考虑了“新增长度”和“父节点距离源点的远近”。
 
-需要注意的是，若在每个节点与所有其他节点之间都建立候选边，Prim-Dijkstra 的搜索开销会非常大。为此，代码并没有显式构造完全图，而是先通过 \texttt{getNearestNeighbors()} 计算每个 terminal 在四个象限中的有效近邻集合。其基本思想是：对某个点而言，如果另一个点在同一象限中被某个更近的点“包围”，那么它就不会成为更优连接候选，可以被剪枝。通过这种象限近邻筛选，树构造阶段只需要在局部近邻之间比较候选边，从而显著减少候选数量。
+需要注意的是，若在每个节点与所有其他节点之间都建立候选边，Prim-Dijkstra 的搜索开销会非常大。为此，代码并没有显式构造完全图，而是先通过 \texttt{getNearest\allowbreak Neighbors()}\allowbreak 计算每个 terminal 在四个象限中的有效近邻集合。其基本思想是：对某个点而言，如果另一个点在同一象限中被某个更近的点“包围”，那么它就不会成为更优连接候选，可以被剪枝。通过这种象限近邻筛选，树构造阶段只需要在局部近邻之间比较候选边，从而显著减少候选数量。
 
 仅有生成树仍然不足以获得较低的总线长，因此算法随后还执行 Steiner 化处理。`steinerize()` 的基本做法是：对于图中每个节点，枚举与之相连的边对，寻找是否存在一个 Steiner 点，使得这两条边的公共拐点可以向某个方向收缩。如果该 Steiner 点能使原节点到两侧分支的曼哈顿距离之和减少，则记录这一改进量（代码中记为 \texttt{gain}），并在所有候选中优先应用收益最大的 Steiner 点。该过程反复执行，直到没有任何候选 Steiner 点还能继续降低线长为止。
 
@@ -168,7 +168,7 @@ HPWL 被广泛用于放置和增量优化中的原因在于，它虽然不是精
 
 \begin{figure}[htbp]
   \centering
-  \includegraphics[width=\textwidth]{chapters/ch02_background/figures/prim_dijkstra.pdf}
+  \includesvg[width=\textwidth]{chapters/ch02_background/figures/prim_dijkstra.svg}
   \caption{Prim-Dijkstra 与 Steinerize 权衡示意}
   \label{fig:ch2-prim-dijkstra}
 \end{figure}

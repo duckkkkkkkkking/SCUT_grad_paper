@@ -10,25 +10,25 @@
   
   <!-- 评分公式 -->
   <rect x="50" y="40" width="700" height="70" rx="5" fill="#E8F0FE" stroke="#4A86E8" stroke-width="1.5"/>
-  <text x="400" y="80" text-anchor="middle" font-size="18" font-family="serif">score = HPWL + wₑ·D_elmore + w_d·P_disp</text>
+  <text x="400" y="80" text-anchor="middle" font-size="18" font-family="Noto Serif CJK SC, DejaVu Serif, serif">score = HPWL + wₑ·D_elmore + w_d·P_disp</text>
   
   <!-- HPWL 项 -->
   <rect x="80" y="160" width="200" height="120" rx="5" fill="#FCE5CD" stroke="#E69138" stroke-width="1.5"/>
-  <text x="180" y="195" text-anchor="middle" font-size="14" font-family="sans-serif" font-weight="bold">HPWL 几何项</text>
-  <text x="180" y="220" text-anchor="middle" font-size="12" font-family="sans-serif">约束线长与</text>
-  <text x="180" y="240" text-anchor="middle" font-size="12" font-family="sans-serif">bbox 紧凑度</text>
+  <text x="180" y="195" text-anchor="middle" font-size="14" font-family="Noto Sans CJK SC, DejaVu Sans, sans-serif" font-weight="bold">HPWL 几何项</text>
+  <text x="180" y="220" text-anchor="middle" font-size="12" font-family="Noto Sans CJK SC, DejaVu Sans, sans-serif">约束线长与</text>
+  <text x="180" y="240" text-anchor="middle" font-size="12" font-family="Noto Sans CJK SC, DejaVu Sans, sans-serif">bbox 紧凑度</text>
   
   <!-- Elmore 项 -->
   <rect x="300" y="160" width="200" height="120" rx="5" fill="#D9E2D7" stroke="#6AA84F" stroke-width="1.5"/>
-  <text x="400" y="195" text-anchor="middle" font-size="14" font-family="sans-serif" font-weight="bold">Elmore 时序项</text>
-  <text x="400" y="220" text-anchor="middle" font-size="12" font-family="sans-serif">近似关键路径</text>
-  <text x="400" y="240" text-anchor="middle" font-size="12" font-family="sans-serif">RC 延迟</text>
+  <text x="400" y="195" text-anchor="middle" font-size="14" font-family="Noto Sans CJK SC, DejaVu Sans, sans-serif" font-weight="bold">Elmore 时序项</text>
+  <text x="400" y="220" text-anchor="middle" font-size="12" font-family="Noto Sans CJK SC, DejaVu Sans, sans-serif">近似关键路径</text>
+  <text x="400" y="240" text-anchor="middle" font-size="12" font-family="Noto Sans CJK SC, DejaVu Sans, sans-serif">RC 延迟</text>
   
   <!-- 位移惩罚项 -->
   <rect x="520" y="160" width="200" height="120" rx="5" fill="#E8F0FE" stroke="#4A86E8" stroke-width="1.5"/>
-  <text x="620" y="195" text-anchor="middle" font-size="14" font-family="sans-serif" font-weight="bold">位移惩罚项</text>
-  <text x="620" y="220" text-anchor="middle" font-size="12" font-family="sans-serif">抑制远距离移动</text>
-  <text x="620" y="240" text-anchor="middle" font-size="12" font-family="sans-serif">保持增量稳定</text>
+  <text x="620" y="195" text-anchor="middle" font-size="14" font-family="Noto Sans CJK SC, DejaVu Sans, sans-serif" font-weight="bold">位移惩罚项</text>
+  <text x="620" y="220" text-anchor="middle" font-size="12" font-family="Noto Sans CJK SC, DejaVu Sans, sans-serif">抑制远距离移动</text>
+  <text x="620" y="240" text-anchor="middle" font-size="12" font-family="Noto Sans CJK SC, DejaVu Sans, sans-serif">保持增量稳定</text>
   
   <!-- 箭头指向公式 -->
   <line x1="180" y1="160" x2="230" y2="110" stroke="#666" stroke-width="1.5" marker-end="url(#arrow)"/>
@@ -37,8 +37,8 @@
   
   <!-- 底部：top-k 过滤 -->
   <rect x="250" y="330" width="300" height="60" rx="5" fill="white" stroke="#666" stroke-width="1.5"/>
-  <text x="400" y="355" text-anchor="middle" font-size="14" font-family="sans-serif">低分更优</text>
-  <text x="400" y="375" text-anchor="middle" font-size="12" font-family="sans-serif">用于 top-k 过滤与 proposal 排序</text>
+  <text x="400" y="355" text-anchor="middle" font-size="14" font-family="Noto Sans CJK SC, DejaVu Sans, sans-serif">低分更优</text>
+  <text x="400" y="375" text-anchor="middle" font-size="12" font-family="Noto Sans CJK SC, DejaVu Sans, sans-serif">用于 top-k 过滤与 proposal 排序</text>
   
   <!-- 箭头从公式到 top-k -->
   <line x1="750" y1="75" x2="750" y2="360" stroke="#666" stroke-width="1.5"/>
