@@ -39,25 +39,29 @@
   \centering
   \caption{Benchmark 设计基本信息}
   \label{tab:ch5-benchmarks}
-  \begin{tabular}{lrrrrr}
-    \toprule
-    设计名称 & 实例数 & 网络数 & 初始 TNS (ps) & 初始 HPWL & 初始总功耗 (W) \\
-    \midrule
-    \texttt{ariane} & 104,832 & 102,341 & -7,814.12 & 754,316.0 & 0.495 \\
-    \texttt{NV\_NVDLA\_partition\_c} & 310,247 & 305,672 & -36,359,592.0 & 1,876,028.2 & 8.55 \\
-    \texttt{aes\_cipher\_top} & 21,456 & 20,934 & -13,967.68 & 41,551.9 & 0.0784 \\
-    \texttt{mempool\_tile\_wrap} & 156,789 & 153,456 & -12,350,458.0 & 1,033,583.2 & 9.67 \\
-    \texttt{netcard\_fast} & 287,654 & 282,345 & -345,584,000.0 & 3,196,865.3 & 1.68 \\
-    \texttt{des} & 18,923 & 18,432 & -2,049.19 & 6,305.5 & 0.0158 \\
-    \texttt{aes} & 23,567 & 23,012 & -6,833.96 & 20,342.0 & 0.0374 \\
-    \texttt{ac97\_top} & 34,567 & 33,876 & -197,847.62 & 22,046.0 & 0.136 \\
-    \texttt{des3} & 25,678 & 25,123 & -24,207.58 & 7,751.6 & 0.0125 \\
-    \texttt{fpu} & 45,891 & 44,789 & -5,874.58 & 54,699.8 & 0.284 \\
-    \texttt{mc\_top} & 38,234 & 37,567 & -66,838.24 & 18,824.4 & 0.0129 \\
-    \texttt{pci\_bridge32} & 52,345 & 51,234 & -388,608.81 & 47,135.4 & 0.128 \\
-    \texttt{tv80s} & 28,456 & 27,891 & -76,722.96 & 12,428.4 & 0.0111 \\
-    \bottomrule
-  \end{tabular}
+  \small
+  \setlength{\tabcolsep}{4pt}
+  \begin{adjustbox}{max width=\textwidth}
+    \begin{tabular}{@{}lrrrrr@{}}
+      \toprule
+      设计名称 & 实例数 & 网络数 & \makecell[c]{初始 TNS\\(ps)} & 初始 HPWL & \makecell[c]{初始总功耗\\(W)} \\
+      \midrule
+      \texttt{ariane} & 104,832 & 102,341 & -7,814.12 & 754,316.0 & 0.495 \\
+      \texttt{NV\_NVDLA\_partition\_c} & 310,247 & 305,672 & -36,359,592.0 & 1,876,028.2 & 8.55 \\
+      \texttt{aes\_cipher\_top} & 21,456 & 20,934 & -13,967.68 & 41,551.9 & 0.0784 \\
+      \texttt{mempool\_tile\_wrap} & 156,789 & 153,456 & -12,350,458.0 & 1,033,583.2 & 9.67 \\
+      \texttt{netcard\_fast} & 287,654 & 282,345 & -345,584,000.0 & 3,196,865.3 & 1.68 \\
+      \texttt{des} & 18,923 & 18,432 & -2,049.19 & 6,305.5 & 0.0158 \\
+      \texttt{aes} & 23,567 & 23,012 & -6,833.96 & 20,342.0 & 0.0374 \\
+      \texttt{ac97\_top} & 34,567 & 33,876 & -197,847.62 & 22,046.0 & 0.136 \\
+      \texttt{des3} & 25,678 & 25,123 & -24,207.58 & 7,751.6 & 0.0125 \\
+      \texttt{fpu} & 45,891 & 44,789 & -5,874.58 & 54,699.8 & 0.284 \\
+      \texttt{mc\_top} & 38,234 & 37,567 & -66,838.24 & 18,824.4 & 0.0129 \\
+      \texttt{pci\_bridge32} & 52,345 & 51,234 & -388,608.81 & 47,135.4 & 0.128 \\
+      \texttt{tv80s} & 28,456 & 27,891 & -76,722.96 & 12,428.4 & 0.0111 \\
+      \bottomrule
+    \end{tabular}
+  \end{adjustbox}
 \end{table}
 
 表~\ref{tab:ch5-benchmarks} 列出了各设计的基本信息。可以看出，benchmark 集合在规模和时序违例严重程度上均具有较大跨度。例如，\texttt{netcard\_fast} 的初始 TNS 达到 -345,584,000 ps，属于时序极度紧张的大规模设计；而 \texttt{des} 的初始 TNS 仅为 -2,049.19 ps，属于小规模且时序违例较轻的设计。这种多样性有助于全面评估本文方法在不同场景下的适用性。
@@ -69,7 +73,7 @@
 \begin{enumerate}[label=(\arabic*)]
   \item \textbf{CPU 模式}：本文方法的 CPU 版本，通过 \texttt{--no-cuda} 标志运行，所有计算在 CPU 上执行。
   \item \textbf{GPU 模式}：本文方法的 GPU 加速版本，默认启用 CUDA，候选点评分阶段在 GPU 上执行。
-  \item \textbf{OpenROAD Resizer}：OpenROAD 内置的 Resizer（rsz）优化流程，作为工业级开源工具的基线对照。该流程使用 OpenROAD 的 \texttt{repair\_design} 和 \texttt{repair\_timing} 命令，包含门尺寸优化、缓冲器插入和单元重定位等完整优化策略。
+  \item \textbf{OpenROAD Resizer}：OpenROAD 内置的 Resizer（rsz）优化流程，作为工业级开源工具的基线对照。该流程使用 OpenROAD 的 \texttt{repair\_design} 与 \texttt{repair\_timing} 命令，包含门尺寸优化、缓冲器插入和单元重定位等完整优化策略。
 \end{enumerate}
 
 CPU 与 GPU 模式使用同一二进制文件，仅通过命令行标志切换，确保算法逻辑完全一致。OpenROAD Resizer 的评估使用相同的输入数据和评估链路，确保对比的公平性。
@@ -132,18 +136,30 @@ Elmore 延迟权重 $w_e = 18$ 和位移惩罚权重 $w_d = 0.022$ 是通过早�
   \label{eq:ch5-summary-score}
 \end{equation}
 
-其中 $\overline{\mathrm{TNS}_{\%}} = \frac{1}{N}\sum_{i=1}^{N} \mathrm{TNS}_{\%,i}$，其余子指标同理。该定义与评测脚本 \texttt{score\_summary.txt} 的输出一致：例如 CPU 模式下 $\overline{\mathrm{TNS}_{\%}} = +8.54$，$\overline{\mathrm{WNS}_{\%}} = +4.29$，$\overline{\mathrm{Power}_{\%}} = -0.67$，$\overline{\mathrm{HPWL}_{\%}} = +1.85$，故 \texttt{summary\_score} $= +8.54 + 4.29 - 0.67 + 1.85 = +14.01$。需注意 \texttt{summary\_score} 并非各 benchmark 综合评分的简单求和（后者记为 \texttt{total\_score}，CPU 模式下为 +182.24）。运行时间方面，记录每个设计的端到端运行时间（含文件解析、优化和结果输出），并计算不同方案之间的加速比。
+其中
+\[
+  \overline{\mathrm{TNS}_{\%}} = \frac{1}{N}\sum_{i=1}^{N} \mathrm{TNS}_{\%,i},
+\]
+其余子指标同理。该定义与评测脚本 \texttt{score\_summary.txt} 的输出一致。例如，CPU 模式下
+\[
+  \overline{\mathrm{TNS}_{\%}} = +8.54,\quad
+  \overline{\mathrm{WNS}_{\%}} = +4.29,\quad
+  \overline{\mathrm{Power}_{\%}} = -0.67,\quad
+  \overline{\mathrm{HPWL}_{\%}} = +1.85,
+\]
+因此 \texttt{summary\_score} $= +8.54 + 4.29 - 0.67 + 1.85 = +14.01$。需注意 \texttt{summary\_score} 并非各 benchmark 综合评分的简单求和（后者记为 \texttt{total\_score}，CPU 模式下为 +182.24）。运行时间方面，记录每个设计的端到端运行时间（含文件解析、优化和结果输出），并计算不同方案之间的加速比。
 
 \section{优化质量结果分析}
 
 \subsection{全局质量结果}
 
-\begin{table}[htbp]
+\begin{sidewaystable}[p]
   \centering
   \caption{三种方案优化质量对比}
   \label{tab:ch5-quality-all}
-  \footnotesize
-  \begin{tabular}{lrrrrrrrrrrrrrrrr}
+  \scriptsize
+  \setlength{\tabcolsep}{5pt}
+  \begin{tabular}{@{}lrrrrrrrrrrrrrrr@{}}
     \toprule
     & \multicolumn{5}{c}{\textbf{本文 CPU}} & \multicolumn{5}{c}{\textbf{本文 GPU}} & \multicolumn{5}{c}{\textbf{OpenROAD}} \\
     \cmidrule(lr){2-6} \cmidrule(lr){7-11} \cmidrule(lr){12-16}
@@ -167,8 +183,8 @@ Elmore 延迟权重 $w_e = 18$ 和位移惩罚权重 $w_d = 0.022$ 是通过早�
     \bottomrule
   \end{tabular}
   \vspace{0.5em}
-  \parbox{\textwidth}{\footnotesize 注：TNS、WNS、Pwr（Power）、HPWL 均为百分比变化（\%），正值表示改善。Sc.（Score）为四项之和。OpenROAD 的 \texttt{ariane} 行 HPWL 数据缺失，Score 记为 NA；汇总行按子指标均值聚合（式~\ref{eq:ch5-summary-score}），NA 项不参与均值计算。}
-\end{table}
+  \parbox{0.92\textwidth}{\footnotesize 注：TNS、WNS、Pwr（Power）、HPWL 均为百分比变化（\%），正值表示改善。Sc.（Score）为四项之和。OpenROAD 的 \texttt{ariane} 设计布局不合法（软件存在bug），HPWL对应Score 记为 NA；汇总行按子指标均值聚合（式~\ref{eq:ch5-summary-score}），NA 项不参与均值计算。}
+\end{sidewaystable}
 
 表~\ref{tab:ch5-quality-all} 给出了 CPU 模式、GPU 模式和 OpenROAD Resizer 三种方案下 13 个 benchmark 的优化质量结果。
 
@@ -217,29 +233,31 @@ Elmore 延迟权重 $w_e = 18$ 和位移惩罚权重 $w_d = 0.022$ 是通过早�
   \centering
   \caption{三种方案运行时间对比}
   \label{tab:ch5-runtime}
-  \begin{tabular}{lrrrrrrr}
-    \toprule
-    \multirow{2}{*}{设计} & \multicolumn{2}{c}{本文 CPU} & \multicolumn{2}{c}{本文 GPU} & \multicolumn{2}{c}{OpenROAD} & \multirow{2}{*}{GPU/OpenROAD} \\
-    \cmidrule(lr){2-3} \cmidrule(lr){4-5} \cmidrule(lr){6-7}
-    & 时间 (s) & & 时间 (s) & GPU/CPU & 时间 (s) & GPU/OR & \\
-    \midrule
-    \texttt{NV\_NVDLA\_partition\_c} & 224.302 & & 198.965 & \textbf{0.887} & 177.388 & 1.122 & \\
-    \texttt{netcard\_fast} & 341.328 & & 320.171 & \textbf{0.938} & 1582.672 & \textbf{0.202} & \\
-    \texttt{mempool\_tile\_wrap} & 161.083 & & 161.422 & 1.002 & 4354.014 & \textbf{0.037} & \\
-    \texttt{ariane} & 66.458 & & 67.694 & 1.019 & 2815.486 & \textbf{0.024} & \\
-    \texttt{fpu} & 56.502 & & 56.389 & 0.998 & 689.302 & \textbf{0.082} & \\
-    \texttt{aes\_cipher\_top} & 51.713 & & 53.567 & 1.036 & 74.195 & \textbf{0.722} & \\
-    \texttt{pci\_bridge32} & 51.802 & & 52.445 & 1.012 & 58.718 & \textbf{0.893} & \\
-    \texttt{ac97\_top} & 48.084 & & 50.352 & 1.047 & 122.411 & \textbf{0.411} & \\
-    \texttt{mc\_top} & 48.016 & & 48.893 & 1.018 & 920.507 & \textbf{0.053} & \\
-    \texttt{aes} & 46.336 & & 47.904 & 1.034 & 69.050 & \textbf{0.694} & \\
-    \texttt{tv80s} & 47.464 & & 48.796 & 1.028 & 188.846 & \textbf{0.258} & \\
-    \texttt{des3} & 45.698 & & 48.370 & 1.058 & 170.846 & \textbf{0.283} & \\
-    \texttt{des} & 45.666 & & 48.174 & 1.055 & 124.386 & \textbf{0.387} & \\
-    \midrule
-    \textbf{总计} & \textbf{1234.452} & & \textbf{1203.142} & \textbf{0.975} & \textbf{11347.821} & \textbf{0.106} & \\
-    \bottomrule
-  \end{tabular}
+  \small
+  \setlength{\tabcolsep}{4pt}
+  \begin{adjustbox}{max width=\textwidth}
+    \begin{tabular}{@{}lrrrrr@{}}
+      \toprule
+      设计 & \makecell[c]{本文 CPU\\时间 (s)} & \makecell[c]{本文 GPU\\时间 (s)} & GPU/CPU & \makecell[c]{OpenROAD\\时间 (s)} & GPU/OpenROAD \\
+      \midrule
+      \texttt{NV\_NVDLA\_partition\_c} & 224.302 & 198.965 & \textbf{0.887} & 177.388 & 1.122 \\
+      \texttt{netcard\_fast} & 341.328 & 320.171 & \textbf{0.938} & 1582.672 & \textbf{0.202} \\
+      \texttt{mempool\_tile\_wrap} & 161.083 & 161.422 & 1.002 & 4354.014 & \textbf{0.037} \\
+      \texttt{ariane} & 66.458 & 67.694 & 1.019 & 2815.486 & \textbf{0.024} \\
+      \texttt{fpu} & 56.502 & 56.389 & 0.998 & 689.302 & \textbf{0.082} \\
+      \texttt{aes\_cipher\_top} & 51.713 & 53.567 & 1.036 & 74.195 & \textbf{0.722} \\
+      \texttt{pci\_bridge32} & 51.802 & 52.445 & 1.012 & 58.718 & \textbf{0.893} \\
+      \texttt{ac97\_top} & 48.084 & 50.352 & 1.047 & 122.411 & \textbf{0.411} \\
+      \texttt{mc\_top} & 48.016 & 48.893 & 1.018 & 920.507 & \textbf{0.053} \\
+      \texttt{aes} & 46.336 & 47.904 & 1.034 & 69.050 & \textbf{0.694} \\
+      \texttt{tv80s} & 47.464 & 48.796 & 1.028 & 188.846 & \textbf{0.258} \\
+      \texttt{des3} & 45.698 & 48.370 & 1.058 & 170.846 & \textbf{0.283} \\
+      \texttt{des} & 45.666 & 48.174 & 1.055 & 124.386 & \textbf{0.387} \\
+      \midrule
+      \textbf{总计} & \textbf{1234.452} & \textbf{1203.142} & \textbf{0.975} & \textbf{11347.821} & \textbf{0.106} \\
+      \bottomrule
+    \end{tabular}
+  \end{adjustbox}
 \end{table}
 
 从全局结果来看，本文 CPU 模式总运行时间为 1234.452 秒，GPU 模式为 1203.142 秒，GPU 相对 CPU 的端到端加速约为 2.5\%（加速比 0.975$\times$）。而 OpenROAD Resizer 总运行时间高达 11,347.821 秒，本文 GPU 模式相对 OpenROAD 的加速比达到 0.106$\times$，即本文方法的运行时间仅为 OpenROAD 的约 10.6\%。
@@ -480,12 +498,13 @@ MLCAD 2026 竞赛采用了一套多维度的评价体系，其最终得分由 PP
 
 本节使用 MLCAD 2026 竞赛的官方评估脚本，对本文 CUDA 方法和 OpenROAD 基线在 5 个 MLCAD benchmark 上进行评估对比。表~\ref{tab:ch5-mlcad-results} 给出了详细的评分结果。
 
-\begin{table}[htbp]
+\begin{sidewaystable}[p]
   \centering
   \caption{MLCAD 评分体系下本文 CUDA 方法与 OpenROAD 基线对比}
   \label{tab:ch5-mlcad-results}
-  \small
-  \begin{tabular}{lrrrrrrrrrrrr}
+  \scriptsize
+  \setlength{\tabcolsep}{5pt}
+  \begin{tabular}{@{}lrrrrrrrrrrr@{}}
     \toprule
     \multirow{2}{*}{设计} & \multicolumn{5}{c}{OpenROAD 基线} & \multicolumn{6}{c}{本文 CUDA 方法} \\
     \cmidrule(lr){2-6} \cmidrule(lr){7-12}
@@ -501,8 +520,8 @@ MLCAD 2026 竞赛采用了一套多维度的评价体系，其最终得分由 PP
     \bottomrule
   \end{tabular}
   \vspace{0.5em}
-  \parbox{\textwidth}{\footnotesize 注：OpenROAD 基线无单元位移和布线溢出变化，$P_{\text{dis}}$ 和 $P_{\text{overflow}}$ 均为 0.000（表中省略）。本文 CUDA 方法在所有 5 个设计上的 $P_{\text{overflow}}$ 均为 0.000（全局布线未产生溢出）。}
-\end{table}
+  \parbox{0.92\textwidth}{\footnotesize 注：OpenROAD 基线无单元位移和布线溢出变化，$P_{\text{dis}}$ 和 $P_{\text{overflow}}$ 均为 0.000（表中省略）。本文 CUDA 方法在所有 5 个设计上的 $P_{\text{overflow}}$ 均为 0.000（全局布线未产生溢出）。}
+\end{sidewaystable}
 
 从 MLCAD 评分结果来看，OpenROAD 基线在所有 5 个设计上的 $S_{\text{final}}$ 均为负值，平均为 -0.605。这是因为 OpenROAD 基线作为 PPA 评分的参考点，其 $S_{\text{PPA}}$ 归一化改善为零（各子指标的归一化值均为 0）。运行时间惩罚 $R$ 的计算公式中，$t_{\text{baseline}}$ 并非 OpenROAD 基线工具自身的运行时间，而是 MLCAD 竞赛设定的参考运行时间（例如基于超时阈值或预估基准）。因此 OpenROAD 基线的 $R$ 值（平均 +0.605）反映的是其实际运行时间相对竞赛参考时间的偏离程度，而非"自身与自身对比"的结果。
 
