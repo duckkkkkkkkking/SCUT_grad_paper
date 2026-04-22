@@ -1,0 +1,146 @@
+\chapter{GPU 加速设计与实现}
+
+\section{GPU 加速需求分析}
+
+第 3 章已经说明，本文主算法的组织顺序始终保持为“建模 $\rightarrow$ levelize $\rightarrow$ relocate $\rightarrow$ sizing”。在这一框架下，最耗时但也最规则的部分，是 \texttt{ProcessLevel()} 中面向大量候选位置的第一阶段评分。对每个 gate，系统都要先收集一批局部 whitespace 候选位置，再对每个候选点计算统一成本函数。若以 $(g,s)$ 表示一个 gate 及其一个候选 spot，那么该阶段的总工作量可近似写成
+\begin{equation}
+  O\!\left(\sum_{g \in G} |S_g| \cdot C_{\text{score}}\right),
+\end{equation}
+其中 $|S_g|$ 为 gate $g$ 的候选位置数量，$C_{\text{score}}$ 则包含 HPWL、Elmore 与位移项的计算代价。对于大规模设计，单轮 level 处理中往往要评估几十万到上百万个 $(g,s)$ 对，这正是整个 relocation 流程最适合并行化的热点。
+
+这一热点适合 GPU 的原因主要有三点。第一，不同 $(g,s)$ 对之间在第一阶段评分时几乎不存在写后相关，适合批量并行。第二，评分过程以几何变换、距离计算、线性组合与 \texttt{min/max} 操作为主，属于 GPU 擅长的数值密集型计算。第三，类似 DreamPlace 等 GPU 物理设计工作已经表明，只要把真正的并行热点从复杂控制流中剥离出来，GPU 可以在不改变总体优化语义的前提下提供稳定吞吐提升\cite{lin2019dreamplace,guo2022differentiable}。
+
+但与此同时，本文并没有把全流程改写成 GPU 程序。proposal 构建、冲突消解、\texttt{ApplyMoveOps()} 提交以及后置 sizing 仍然保留在 CPU 侧。这并非实现不完整，而是由任务本身的结构决定的。proposal 构建需要围绕目标 net 动态收集邻域 gate、做最小费用最大流或贪心分配，并在 proposal 之间执行基于集合冲突的提交；这些阶段控制流分支多、状态依赖强，而且每一步都与 placement grid 的当前占用状态紧密耦合。相较之下，第一阶段候选点评分既是最显著的运行时间热点，又最容易抽象为规则的数据并行任务，因此它成为 GPU 加速的优先落点。
+
+需要特别强调的是，GPU 参与的并不只是“普通打分外壳”，而是已经深入到打分函数内部的 HPWL 计算。当前实现不再把每个 $(g,s)$ 的 HPWL 完全预先算在 CPU 上，而是由 CPU 预处理每个 $(g,\text{net})$ 的包围盒信息，再由 GPU 在评分 kernel 内联恢复候选位置下的 HPWL。这一点是第 4 章后半部分的核心实现亮点。
+
+\section{CPU/GPU Hybrid 数据流}
+
+图~\ref{fig:ch4-hybrid} 给出了本文当前的 CPU/GPU 协同数据流。总体上，CPU 负责“结构化、状态化、带控制流”的部分，GPU 负责“规则化、批量化、数值密集”的部分，两者之间通过 \texttt{BatchScoreSpotsGpuImpl()} 和 \texttt{RelocateCudaBridge} 进行桥接。
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\textwidth]{chapters/ch04_gpu_acceleration/figures/cpu_gpu_hybrid.pdf}
+  \caption{CPU/GPU hybrid 数据流示意}
+  \label{fig:ch4-hybrid}
+\end{figure}
+
+在具体执行中，\texttt{ProcessLevel()} 先在 CPU 侧完成 gate model 构建和候选位置收集。此时的数据仍保留为 C++ 容器语义：\texttt{gate\_models} 是按组件编号组织的 \texttt{unordered\_map}，\texttt{candidate\_spot\_lists} 则是按 gate 分组的候选位置数组。若配置项 \texttt{use\_cuda} 打开，\texttt{ProcessLevel()} 会调用友元函数
+\begin{equation}
+  \texttt{BatchScoreSpotsGpuImpl(*this, gate\_models, all\_spots\_by\_comp, gpu\_results, ...)},
+\end{equation}
+把当前 level 的批量评分任务交给 GPU 路径处理。
+
+\texttt{BatchScoreSpotsGpuImpl()} 本身并不直接启动 kernel，而是先把 CPU 侧对象转换为 GPU 友好的展平结构，随后调用 \texttt{RelocateCudaBridge::ScoreSpots()}。在桥接层内部，\texttt{UploadGates()}、\texttt{UploadSpots()} 和 \texttt{UploadHpwlNetInfo()} 依次完成门模型、边信息、候选位置与 HPWL 包围盒数据的上传；之后 \texttt{CudaScoringContext::ScoreAllSpots()} 启动 GPU kernel，批量计算所有候选位置的分数；最后再把结果拷回 CPU 侧，转为 \texttt{ScoredPlacement} 供后续 proposal 路径复用。
+
+GPU 返回结果之后，主流程并没有立刻进入 move apply，而是先在 CPU 上完成两步关键处理。第一，\texttt{ProcessLevel()} 会对 GPU 返回的候选位置按 cost 排序，形成 reduced spot 集合。第二，对于这些被保留的少量候选位置，系统再次调用 CPU 版本的 \texttt{ComputeScore()} 计算精确的 \texttt{double} 分数，并构造 \texttt{candidate\_scored\_spots\_by\_comp}。在此基础上，后续的 \texttt{BuildNetProposal()}、\texttt{BuildNetProposalGreedy()}、\texttt{ApplyMoveOps()} 以及后置 sizing 均继续留在 CPU 侧执行。由此可见，本文的 GPU 路径并不是独立的新算法，而是嵌入既有 relocation 主流程中的一个加速分支。
+
+\section{GPU 数据结构展平与桥接}
+
+要让 GPU 评分真正高效，关键不只是把函数“搬到 CUDA”，而是把原本高度对象化的 CPU 数据结构改写为可连续访问、可批量上传的展平表示。为此，\texttt{RelocateCudaBridge} 采用“CPU 语义保持不变，GPU 存储单独重排”的策略，把 \texttt{GateModel}、timing edge 和 candidate spots 重新编码为扁平数组。表~\ref{tab:ch4-gpu-structs} 总结了几类核心 GPU 数据结构的职责。
+
+\begin{table}[htbp]
+  \centering
+  \caption{第 4 章核心 GPU 数据结构及其作用}
+  \label{tab:ch4-gpu-structs}
+  \begin{tabular}{p{0.22\textwidth}p{0.68\textwidth}}
+    \toprule
+    数据结构 & 主要内容与作用 \\
+    \midrule
+    \texttt{GateModelGpu} & 保存 gate 的几何与时序状态，包括当前位置、初始位置、尺寸、方向、当前 Elmore 参考值、当前分数、criticality，以及 edge 和 incident net 在全局数组中的偏移量。 \\
+    \texttt{TimingEdgeGpu} & 保存一条时序边的轻量表示，包括 net 编号、当前 gate 引脚的局部中心坐标、对端 terminal 的绝对坐标、边权重、参考延迟与当前距离。 \\
+    \texttt{SpotGpu} & 保存一个候选落点的 \texttt{row/site} 与物理坐标 $(x,y)$，作为评分 kernel 的直接输入。 \\
+    \texttt{HpwlNetInfoGpu} & 对每个 $(\text{gate},\text{incident\_net})$ 保存“其他 terminal”的包围盒和该 gate 在该 net 上的本地引脚偏移，用于 GPU 内联恢复 HPWL。 \\
+    \texttt{RelocateCudaBridge} & 位于 CPU 与 CUDA runtime 之间，负责数据转换、索引映射、设备内存上传、kernel 调用和结果回传。 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\texttt{ConvertGateModels()} 采用两遍式转换。第一遍统计每个 gate 的 \texttt{edge\_count} 和 \texttt{incident\_net\_count}，并通过前缀和生成全局偏移；第二遍再并行填充 \texttt{gpu\_gates\_}、\texttt{gpu\_edges\_} 和 \texttt{incident\_nets\_}。这样做有两个好处：一是避免 GPU 侧的指针追逐，二是为后续按 gate 连续访问 edge 和 net 信息创造条件。类似地，\texttt{ConvertSpots()} 会把每个 gate 自己的 spot 列表压平到一段连续数组中，并额外生成 \texttt{spot\_counts} 与 \texttt{spot\_offsets}，使 kernel 能通过“gate 编号 + 局部索引”的方式恢复全局 spot 下标。
+
+这种桥接方式还保留了组件编号与 GPU gate 索引之间的双向映射，即 \texttt{comp\_id\_to\_gate\_idx\_} 和 \texttt{gate\_idx\_to\_comp\_id\_}。其作用在于：GPU 端完全不需要理解原始组件哈希表语义，而 CPU 在结果回传后又能无损恢复“这些分数属于哪个组件”的信息。与此同时，\texttt{HpwlNetInfoGpu} 与 \texttt{incident\_nets\_} 使用完全一致的扁平布局，只需通过
+\begin{equation}
+  \texttt{gate.incident\_net\_offset + n}
+\end{equation}
+即可访问该 gate 第 $n$ 个 incident net 的包围盒信息。这种对齐设计避免了额外的间接寻址，是第 4.5 节 inline HPWL 的基础。
+
+\section{批量候选点评分 Kernel}
+
+在实现层面，\texttt{ProcessLevel()} 是 GPU 评分的真正入口。当 \texttt{config\_.use\_cuda} 为真时，它首先把当前 level 的全部 gate 与其候选位置整理为 \texttt{gate\_models} 和 \texttt{all\_spots\_by\_comp}，然后调用 \texttt{BatchScoreSpotsGpuImpl()}。若 GPU 可用，CPU 版 \texttt{SelectTopSpots()} 会被跳过，当前 level 的第一阶段评分改由 CUDA 路径完成；若 GPU 不可用或初始化失败，系统则自动回退到原有 CPU 打分逻辑。因此，\texttt{--no-cuda} 模式和 CUDA 模式在主流程层面保持完全兼容。
+
+在具体的 CUDA 调度中，当前实现选择的是“先在 GPU 上计算所有候选点分数，再在 CPU 上做 top-k 提取”的路径，即
+\begin{equation}
+  \texttt{ScoreAllSpots()} \rightarrow \texttt{LaunchComputeAllScoresKernel()} \rightarrow \texttt{ScoreSpots2DKernel()}.
+\end{equation}
+其中，\texttt{LaunchComputeAllScoresKernel()} 采用“一块对应一个 gate”的映射方式：\texttt{blocks = num\_gates}，每个 block 使用固定数量的线程并行遍历该 gate 的所有候选点。在线程块内部，第 \texttt{threadIdx.x} 个线程以步长 \texttt{blockDim.x} 扫描该 gate 的候选点集合，并把对应的分数写到
+\begin{equation}
+  \texttt{all\_scores[spot\_offset + spot\_idx]}
+\end{equation}
+所指向的全局数组位置中。
+
+之所以使用一块一个 gate 的 2D 风格 kernel，而不是完全打平的 flat kernel，是因为当前 spot 数据本身已经按 gate 聚类存放。这样做可直接利用 \texttt{spot\_counts} 和 \texttt{spot\_offsets} 定位该 gate 对应的连续 spot 段，避免 flat kernel 中为每个全局索引执行额外的二分查找，从而减少不必要的控制开销。
+
+GPU 完成所有分数计算后，\texttt{CudaScoringContext::ScoreAllSpots()} 会同步 stream，把 \texttt{d\_all\_scores\_} 整体拷回 host。此时，每个 gate 对应的一段 \texttt{all\_scores} 已经按 spot 顺序排好，CPU 端只需为每个 gate 构造临时的 \texttt{ScoredSpotGpu} 数组，再通过 \texttt{partial\_sort} 取出前 \texttt{top\_spots\_per\_gate} 个结果。换言之，当前路径的并行边界非常明确：GPU 负责“把所有 score 快速算出来”，CPU 负责“从这些 score 中提取最终 top-k 并接回 proposal 语义”。这也是第 4.7 节所讨论的后续优化空间之一。
+
+\section{Inline HPWL BBox 预处理}
+
+在第 4 章所有实现细节中，最容易被误解、但也最关键的一点，是 GPU 并不是只计算 Elmore 和位移项。当前 CUDA 路径下，HPWL 也确实参与了 GPU 评分，只不过它采用的是“CPU 预处理 bbox，GPU 在线恢复完整 HPWL”的混合实现，而不是“CPU 把每个候选点的 HPWL 完全算好再上传”。
+
+旧方案的主要问题在于，对每个 $(g,s)$ 都要在 CPU 上遍历该 gate 的全部 incident nets，再遍历每个 net 的所有 terminals 计算完整包围盒，复杂度可近似写为
+\begin{equation}
+  O(|G| \cdot |S| \cdot |N| \cdot |T|),
+\end{equation}
+其中 $|G|$ 是当前 level 内的 gate 数量，$|S|$ 是每个 gate 的候选位置数，$|N|$ 是平均 incident net 数量，$|T|$ 是 net 的平均 terminal 数量。对于大型设计，这一部分会成为 CPU 端的明显热点。
+
+新方案基于一个非常重要的观察：对固定的 gate 和某个 incident net 而言，随着候选位置变化，真正发生变化的只有“该 gate 自身引脚的位置”，其余 terminals 的位置在当前时刻都是固定的。因此，\texttt{BatchScoreSpotsGpuImpl()} 会在 CPU 侧先为每个 $(g,\text{net})$ 构造一个 \texttt{HpwlNetInfoGpu}：若 terminal 属于当前 gate，则记录该引脚在本地坐标系下的 \texttt{pin\_center\_x/y}；若 terminal 属于其他 gate 或 I/O port，则只更新“其他 terminal”的包围盒，即 \texttt{other\_min/max\_x/y}。这样，CPU 侧的预处理复杂度下降为
+\begin{equation}
+  O(|G| \cdot |N| \cdot |T|),
+\end{equation}
+不再显式乘以候选点数量 $|S|$。
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\textwidth]{chapters/ch04_gpu_acceleration/figures/inline_hpwl_bbox.pdf}
+  \caption{旧版逐点 HPWL 回调与新版 inline HPWL bbox 方案对比}
+  \label{fig:ch4-inline-hpwl}
+\end{figure}
+
+随后，在 GPU 侧的 \texttt{ComputeScoreForSpot()} 中，系统首先调用 \texttt{ComputeHpwlFromNetInfo()}。该函数以当前候选点 $(x,y)$ 为 gate 原点，通过 \texttt{TransformPointGpu()} 把该 gate 自身引脚从本地坐标变换到候选位置下的绝对坐标，再与 \texttt{HpwlNetInfoGpu} 中预处理好的“其他 terminal 包围盒”做一次 \texttt{min/max} 扩展，即可在线恢复该 net 的完整包围盒，并计算
+\begin{equation}
+  \mathrm{HPWL}_{\text{net}} = (x_{\max} - x_{\min}) + (y_{\max} - y_{\min}).
+\end{equation}
+对该 gate 的全部 incident nets 求和后，就得到此候选点的 HPWL 项。也就是说，当前实现中 HPWL 的职责分工是：CPU 负责按 $(g,\text{net})$ 预处理静态 bbox，GPU 负责在每个候选点上动态恢复最终 HPWL。论文写作时必须明确这一点，不能把 HPWL 笼统地说成“完全在 CPU 上”。
+
+在此基础上，GPU 端总评分可写为
+\begin{equation}
+  \text{score}_{\text{gpu}} = \mathrm{HPWL}_{\text{inline}} + w_e \cdot D_{\mathrm{elmore}} + w_d \cdot P_{\mathrm{disp}},
+\end{equation}
+其中第一项已经在 GPU 内联完成，第二项由 \texttt{ComputeElmoreDelayGpu()} 计算，第三项由 \texttt{ComputeDisplacementPenaltyGpu()} 计算。可见，GPU 路径并非只对原公式做“局部代数替换”，而是把 HPWL、Elmore 和 displacement 三项都纳入了统一的候选点评分 kernel。
+
+\section{精度保持与 QoR 一致性}
+
+尽管 GPU 在候选点评分阶段同时承担了 HPWL、Elmore 和位移项的计算，但本文并没有让 GPU 的 \texttt{float} 结果直接支配最终 proposal 排序。这是因为 proposal 构造不仅关心某个候选点自身的相对优劣，还关心多个 gate 联合分配时的排序稳定性。若直接用 GPU 返回的 \texttt{float} 分数替代 CPU 的精确 \texttt{double} 语义，就可能在分数十分接近时改变候选顺序，进而影响 \texttt{BuildNetProposal()} 或 \texttt{BuildNetProposalGreedy()} 的决策结果。
+
+为避免这一问题，当前实现采用了“两阶段精度策略”。第一阶段，GPU 仅负责在大规模候选集上做高吞吐初筛，输出的是 \texttt{ScoredSpotGpu\{float cost, int index\}}。这一阶段的目标是迅速压缩搜索空间，把每个 gate 的海量可行位置减到一个小得多的 reduced spot 集合。第二阶段，\texttt{ProcessLevel()} 会对这些被保留下来的 reduced spots 再次调用 CPU 版本的 \texttt{ComputeScore()}，以 \texttt{double} 精度生成 \texttt{candidate\_scored\_spots\_by\_comp}。后续 proposal 构造阶段，非目标网络 gate 直接复用这些 CPU 精确分数；目标网络 gate 若需要估计边际影响，则继续走 CPU 侧的 proposal 评分逻辑。
+
+这种设计的意义在于，它把“GPU 的高吞吐能力”和“CPU proposal 语义的精确性”组合了起来。GPU 决定的是“哪些点值得保留进入下一阶段”，CPU 决定的是“这些保留下来的点在 proposal 语义下的最终排序”。在实现调优过程中，项目文档已经记录过一个关键经验：若直接重用 GPU 的 \texttt{float} 分数进入 proposal 排序，会导致 \texttt{netcard\_fast} 等大设计上出现可观的 QoR 退化。因此，当前版本保留了 GPU 初筛与 CPU double 复核的分工，这也是 CUDA 模式能够在保持主 benchmark 质量基本一致的同时获得运行时间收益的关键原因。
+
+\section{当前瓶颈与局限}
+
+虽然本文已经把第一阶段候选点评分迁移到了 GPU，并且把 HPWL 计算也部分内联到了 GPU kernel 中，但从端到端视角看，当前实现仍然属于“混合 CPU/GPU 协同加速”，而不是全流程 GPU 化。这一事实主要体现在以下几个方面。
+
+第一，proposal 构建仍然是 CPU 侧的重要热点。无论是 \texttt{BuildNetProposal()} 还是 \texttt{BuildNetProposalGreedy()}，它们都要围绕目标 net 构造邻域、处理 gate-to-spot 冲突、估计 aggregate score，并在 proposal 之间执行冲突消解与提交。这类逻辑包含大量图结构操作、条件分支和状态依赖，当前尚未向 GPU 推进。
+
+第二，当前 CUDA 路径仍然采用“GPU 计算全部 spot 分数，CPU 负责 top-k 提取”的模式。也就是说，\texttt{d\_all\_scores\_} 中的所有分数都要整体拷回 host，再由 CPU 调用 \texttt{partial\_sort} 得到每个 gate 的 top-k。这会带来额外的数据回传和 CPU 后处理成本，也意味着 GPU 在评分之后仍然没有完全闭环。
+
+第三，虽然旧版逐点 HPWL 回调已经被替换，但 \texttt{HpwlNetInfoGpu} 的预处理仍然在 CPU 侧逐批重建。每次 \texttt{BatchScoreSpotsGpuImpl()} 调用时，系统都需要重新扫描当前 gate 的 incident nets、构造 bbox，并执行一次上传。对于较大的 level 或较多的 relocation pass，这部分开销仍不可忽略。
+
+第四，后置 sizing 目前完全停留在 CPU。其核心原因在于，sizing 不仅需要重新评估分数，还需要结合 cell family、drive strength 约束与网格合法化检查判断是否能在当前位置扩展宽度。相比第一阶段 spot scoring，这一流程的控制流更复杂、状态耦合更强，因此尚未成为当前 GPU 化的重点。
+
+因此，当前实现的真实结论应该表述为：GPU 已经有效覆盖了 relocation 中最规则、最密集的候选点评分热点，并且在这个热点内部承担了 inline HPWL、Elmore 和位移三项的联合计算；但 proposal 构建、top-k 后处理、bbox 预处理、move apply 和 sizing 仍然保留在 CPU 侧。后续若希望继续提高端到端加速比，最有价值的方向包括：把 top-k 进一步下沉到 GPU、减少 bridge 层重复上传、复用或增量更新 HPWL bbox，以及把 proposal 级批量评分继续向 GPU 侧推进。
+
+\section{本章小结}
+
+本章围绕本文 GPU 加速实现给出了完整说明。首先，GPU 加速的目标并不是重写整条物理优化流程，而是锁定 \texttt{ProcessLevel()} 中最规则、最耗时的候选点评分热点；其次，\texttt{RelocateCudaBridge} 通过展平 gate、edge、spot 和 net 信息，把 CPU 侧对象语义转换成适合 CUDA 批量访问的数据布局；然后，\texttt{ScoreAllSpots()} 与 \texttt{ScoreSpots2DKernel()} 以“一块一个 gate”的方式批量计算所有候选点分数，并将结果回传到 CPU 做 top-k 提取与 proposal 复核。
+
+更重要的是，当前 CUDA 路径中的 GPU 不仅参与了 Elmore 和位移代价计算，也通过 \texttt{ComputeHpwlFromNetInfo()} 参与了 HPWL 的在线恢复。CPU 负责的是每个 $(\text{gate},\text{net})$ 的 bbox 预处理，GPU 负责的是每个候选点上的最终 HPWL 计算。因此，本文的实现主线并没有被 GPU 打乱，它仍然保持为“建模 $\rightarrow$ levelize $\rightarrow$ relocate $\rightarrow$ sizing”；GPU 所承担的是这一主线内部的热点加速，而不是对算法组织结构的根本替换。

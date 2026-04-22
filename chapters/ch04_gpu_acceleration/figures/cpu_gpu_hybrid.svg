@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="UTF-8"?>
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 560" width="100%" height="100%">
+  <defs><marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="3" orient="auto"><path d="M0,0 L0,6 L7,3 z" fill="#666"/></marker><marker id="arrow-blue" markerWidth="8" markerHeight="8" refX="7" refY="3" orient="auto"><path d="M0,0 L0,6 L7,3 z" fill="#4A86E8"/></marker><marker id="arrow-green" markerWidth="8" markerHeight="8" refX="7" refY="3" orient="auto"><path d="M0,0 L0,6 L7,3 z" fill="#6AA84F"/></marker></defs>
+  <rect x="0" y="0" width="1000" height="560" rx="0" ry="0" fill="white" stroke="none" stroke-width="0" />
+  <text x="500" y="34" text-anchor="middle" font-size="20" font-family="Noto Sans CJK SC, sans-serif" fill="#333" font-weight="bold">CPU/GPU 混合数据流</text>
+  <rect x="24" y="60" width="952" height="470" rx="10" ry="10" fill="none" stroke="#666" stroke-width="1.0" stroke-dasharray="6,4"/>
+  <rect x="50" y="100" width="250" height="90" rx="6" ry="6" fill="#E8F0FE" stroke="#4A86E8" stroke-width="1.5" />
+  <text x="175" y="132" text-anchor="middle" font-size="15" font-family="Noto Sans CJK SC, sans-serif" fill="#333" font-weight="bold">CPU: 解析 / 建模</text>
+  <text x="175" y="157" text-anchor="middle" font-size="12" font-family="Noto Sans CJK SC, sans-serif" fill="#333"><tspan x="175" dy="0">读取 LEF / DEF / SPEF</tspan><tspan x="175" dy="16">构建时序与几何模型</tspan></text>
+  <rect x="50" y="220" width="250" height="110" rx="6" ry="6" fill="#FCE5CD" stroke="#E69138" stroke-width="1.5" />
+  <text x="175" y="252" text-anchor="middle" font-size="15" font-family="Noto Sans CJK SC, sans-serif" fill="#333" font-weight="bold">CPU: 候选收集</text>
+  <text x="175" y="277" text-anchor="middle" font-size="12" font-family="Noto Sans CJK SC, sans-serif" fill="#333"><tspan x="175" dy="0">筛选 gate</tspan><tspan x="175" dy="16">展开局部 spot window</tspan><tspan x="175" dy="16">形成批量输入</tspan></text>
+  <rect x="360" y="125" width="280" height="245" rx="6" ry="6" fill="#D9E2D7" stroke="#6AA84F" stroke-width="1.5" />
+  <text x="500" y="152" text-anchor="middle" font-size="15" font-family="Noto Sans CJK SC, sans-serif" fill="#333" font-weight="bold">GPU: 批量 spot scoring</text>
+  <text x="500" y="171" text-anchor="middle" font-size="11" font-family="Noto Sans CJK SC, sans-serif" fill="#4B6B3C">并行 kernel / coalesced access</text>
+  <rect x="388" y="198" width="50" height="34" rx="4" ry="4" fill="#F5F9F4" stroke="#8FB58A" stroke-width="1.0" />
+  <text x="413" y="219" text-anchor="middle" font-size="11" font-family="Noto Sans CJK SC, sans-serif" fill="#52734C">s1</text>
+  <line x1="396" y1="224" x2="430" y2="224" stroke="#8FB58A" stroke-width="1.0"/>
+  <rect x="452" y="198" width="50" height="34" rx="4" ry="4" fill="#F5F9F4" stroke="#8FB58A" stroke-width="1.0" />
+  <text x="477" y="219" text-anchor="middle" font-size="11" font-family="Noto Sans CJK SC, sans-serif" fill="#52734C">s2</text>
+  <line x1="460" y1="224" x2="494" y2="224" stroke="#8FB58A" stroke-width="1.0"/>
+  <rect x="516" y="198" width="50" height="34" rx="4" ry="4" fill="#F5F9F4" stroke="#8FB58A" stroke-width="1.0" />
+  <text x="541" y="219" text-anchor="middle" font-size="11" font-family="Noto Sans CJK SC, sans-serif" fill="#52734C">s3</text>
+  <line x1="524" y1="224" x2="558" y2="224" stroke="#8FB58A" stroke-width="1.0"/>
+  <rect x="580" y="198" width="50" height="34" rx="4" ry="4" fill="#F5F9F4" stroke="#8FB58A" stroke-width="1.0" />
+  <text x="605" y="219" text-anchor="middle" font-size="11" font-family="Noto Sans CJK SC, sans-serif" fill="#52734C">s4</text>
+  <line x1="588" y1="224" x2="622" y2="224" stroke="#8FB58A" stroke-width="1.0"/>
+  <rect x="388" y="252" width="50" height="34" rx="4" ry="4" fill="#F5F9F4" stroke="#8FB58A" stroke-width="1.0" />
+  <text x="413" y="273" text-anchor="middle" font-size="11" font-family="Noto Sans CJK SC, sans-serif" fill="#52734C">s5</text>
+  <line x1="396" y1="278" x2="430" y2="278" stroke="#8FB58A" stroke-width="1.0"/>
+  <rect x="452" y="252" width="50" height="34" rx="4" ry="4" fill="#F5F9F4" stroke="#8FB58A" stroke-width="1.0" />
+  <text x="477" y="273" text-anchor="middle" font-size="11" font-family="Noto Sans CJK SC, sans-serif" fill="#52734C">s6</text>
+  <line x1="460" y1="278" x2="494" y2="278" stroke="#8FB58A" stroke-width="1.0"/>
+  <rect x="516" y="252" width="50" height="34" rx="4" ry="4" fill="#F5F9F4" stroke="#8FB58A" stroke-width="1.0" />
+  <text x="541" y="273" text-anchor="middle" font-size="11" font-family="Noto Sans CJK SC, sans-serif" fill="#52734C">s7</text>
+  <line x1="524" y1="278" x2="558" y2="278" stroke="#8FB58A" stroke-width="1.0"/>
+  <rect x="580" y="252" width="50" height="34" rx="4" ry="4" fill="#F5F9F4" stroke="#8FB58A" stroke-width="1.0" />
+  <text x="605" y="273" text-anchor="middle" font-size="11" font-family="Noto Sans CJK SC, sans-serif" fill="#52734C">s8</text>
+  <line x1="588" y1="278" x2="622" y2="278" stroke="#8FB58A" stroke-width="1.0"/>
+  <text x="500" y="334" text-anchor="middle" font-size="11" font-family="Noto Sans CJK SC, sans-serif" fill="#4B6B3C">一次调度评估一批候选点</text>
+  <rect x="690" y="100" width="260" height="70" rx="6" ry="6" fill="#FCE5CD" stroke="#E69138" stroke-width="1.5" />
+  <text x="820" y="128" text-anchor="middle" font-size="15" font-family="Noto Sans CJK SC, sans-serif" fill="#333" font-weight="bold">CPU: top-k</text>
+  <text x="820" y="150" text-anchor="middle" font-size="12" font-family="Noto Sans CJK SC, sans-serif" fill="#333">保留最优 proposal</text>
+  <rect x="690" y="200" width="260" height="70" rx="6" ry="6" fill="#FCE5CD" stroke="#E69138" stroke-width="1.5" />
+  <text x="820" y="228" text-anchor="middle" font-size="15" font-family="Noto Sans CJK SC, sans-serif" fill="#333" font-weight="bold">CPU: proposal</text>
+  <text x="820" y="250" text-anchor="middle" font-size="12" font-family="Noto Sans CJK SC, sans-serif" fill="#333">组装 move / net 更新</text>
+  <rect x="690" y="300" width="260" height="95" rx="6" ry="6" fill="#D9E2D7" stroke="#6AA84F" stroke-width="1.5" />
+  <text x="820" y="329" text-anchor="middle" font-size="15" font-family="Noto Sans CJK SC, sans-serif" fill="#333" font-weight="bold">CPU: move apply / sizing</text>
+  <text x="820" y="353" text-anchor="middle" font-size="12" font-family="Noto Sans CJK SC, sans-serif" fill="#333"><tspan x="820" dy="0">提交 layout 更新</tspan><tspan x="820" dy="15">触发后续 sizing</tspan></text>
+  <line x1="175" y1="190" x2="175" y2="220" stroke="#666" stroke-width="1.5" marker-end="url(#arrow)"/>
+  <line x1="300" y1="275" x2="360" y2="275" stroke="#666" stroke-width="1.5" marker-end="url(#arrow)"/>
+  <text x="330" y="266" text-anchor="middle" font-size="10" font-family="Noto Sans CJK SC, sans-serif" fill="#B36B00">batch</text>
+  <line x1="640" y1="245" x2="690" y2="245" stroke="#666" stroke-width="1.5" marker-end="url(#arrow)"/>
+  <text x="651" y="236" text-anchor="middle" font-size="10" font-family="Noto Sans CJK SC, sans-serif" fill="#4B6B3C">scores</text>
+  <line x1="820" y1="170" x2="820" y2="200" stroke="#666" stroke-width="1.5" marker-end="url(#arrow)"/>
+  <line x1="820" y1="270" x2="820" y2="300" stroke="#666" stroke-width="1.5" marker-end="url(#arrow)"/>
+  <text x="500" y="398" text-anchor="middle" font-size="12" font-family="Noto Sans CJK SC, sans-serif" fill="#555">CPU 负责控制流与最终提交，GPU 负责高吞吐评分</text>
+  <text x="500" y="422" text-anchor="middle" font-size="12" font-family="Noto Sans CJK SC, sans-serif" fill="#555">混合数据流把耗时的 spot 评估批量化，其余决策留在 CPU 端</text>
+  </svg>
