@@ -2,15 +2,15 @@
 
 前文已分别阐述了时序驱动的增量式协同优化方法（第 3 章）以及面向候选点评分热点的 GPU 加速实现（第 4 章）。本章将通过系统的实验验证，回答以下三个核心问题：其一，本文提出的单元重定位与门尺寸优化方法是否能够在详细布局后有效改善时序质量；其二，混合 CPU/GPU 加速方案是否在保持优化质量基本一致的前提下实现了运行时间收益；其三，与 OpenROAD 内置的 Resizer 优化流程相比，本文方法在优化质量和运行效率上是否具有竞争力。此外，本章还将本文方法置于 MLCAD 2026 竞赛的评价框架下进行对照分析，以验证其在更广泛评价体系下的有效性。
 
-本章实验分为四个层次。首先，在 ICCAD 2025 评测链路上，对 13 个 benchmark 进行 CPU 模式、GPU 模式以及 OpenROAD Resizer 三种方案的完整对比，给出优化质量与运行时间的全局结果。其次，选取典型设计进行深入案例分析，剖析不同规模与结构特征下的优化行为差异。再次，通过消融实验验证 Elmore 延迟成本项、后置 sizing 等关键设计的有效性。最后，在 MLCAD 竞赛评分体系下进行补充评估，对比本文方法与 OpenROAD 基线的综合表现。
+本章实验分为四个层次。首先，在 ICCAD 2025 评测链路上，对 13 个基准测试设计进行 CPU 模式、GPU 模式以及 OpenROAD Resizer 三种方案的完整对比，给出优化质量与运行时间的全局结果。其次，选取典型设计进行深入案例分析，剖析不同规模与结构特征下的优化行为差异。再次，通过消融实验验证 Elmore 延迟成本项、后置尺寸优化等关键设计的有效性。最后，在 MLCAD 竞赛评分体系下进行补充评估，对比本文方法与 OpenROAD 基线的综合表现。
 
-\section{实验环境与 Benchmark 设置}
+\section{实验环境与基准测试设置}
 
 \subsection{硬件与软件环境}
 
-所有实验均在同一台服务器上完成，硬件与软件配置如表~\ref{tab:ch5-env} 所示。CPU 为 Intel Xeon 8583P 16 核处理器，GPU 为 NVIDIA A100（80 GB 显存，compute capability 8.0），系统内存为 48 GB。操作系统为 Ubuntu 22.04 LTS，CUDA 版本为 12.4，编译器为 GCC 11.4 与 NVCC 12.4。编译选项为 \texttt{-O3 -march=native}（CPU）与 \texttt{-O3 -arch=sm\_80}（GPU），OpenMP 线程数设为 16。
+所有实验均在同一台服务器上完成，硬件与软件配置如表~\ref{tab:ch5-env} 所示。CPU 为 Intel Xeon 8583P 16 核处理器，GPU 为 NVIDIA A100（80 GB 显存，计算能力 8.0），系统内存为 48 GB。操作系统为 Ubuntu 22.04 LTS，CUDA 版本为 12.4，编译器为 GCC 11.4 与 NVCC 12.4。编译选项为 \texttt{-O3 -march=native}（CPU）与 \texttt{-O3 -arch=sm\_80}（GPU），OpenMP 线程数设为 16。
 
-评估链路基于 OpenROAD 开源物理设计平台。优化后的 DEF 与 changelist 经合法化与全局布线后，由 OpenSTA 提取时序指标（WNS、TNS），功耗与线长亦由 OpenROAD 内置分析工具报告。该评估流程与 ICCAD 2025 CAD Contest Problem C 的官方评测流程保持一致，确保实验结果的可复现性与可比性。
+评估链路基于 OpenROAD 开源物理设计平台。优化后的 DEF 与变更清单经合法化与全局布线后，由 OpenSTA 提取时序指标（最坏负时序裕量 WNS、总时序裕量 TNS），功耗与线长亦由 OpenROAD 内置分析工具报告。该评估流程与 ICCAD 2025 CAD Contest Problem C 的官方评测流程保持一致，确保实验结果的可复现性与可比性。
 
 \begin{table}[htbp]
   \centering
@@ -31,13 +31,13 @@
   \end{tabular}
 \end{table}
 
-\subsection{Benchmark 数据集}
+\subsection{基准测试数据集}
 
-实验采用 13 个 ICCAD benchmark 设计，涵盖从约 2 万到 31 万实例的不同规模，包括处理器核（\texttt{ariane}）、加密模块（\texttt{aes}、\texttt{aes\_cipher\_top}、\texttt{des}、\texttt{des3}）、浮点单元（\texttt{fpu}）、网络相关模块（\texttt{netcard\_fast}）、NVDLA 分区（\texttt{NV\_NVDLA\_partition\_c}）等多种类型。所有设计均采用 ASAP7 7nm FinFET 工艺库，输入数据包括详细布局后的 DEF、SPEF 寄生参数文件、slack CSV 以及时序约束 SDC。
+实验采用 13 个 ICCAD 基准测试设计，涵盖从约 2 万到 31 万实例的不同规模，包括处理器核（\texttt{ariane}）、加密模块（\texttt{aes}、\texttt{aes\_cipher\_top}、\texttt{des}、\texttt{des3}）、浮点单元（\texttt{fpu}）、网络相关模块（\texttt{netcard\_fast}）、NVDLA 分区（\texttt{NV\_NVDLA\_partition\_c}）等多种类型。所有设计均采用 ASAP7 7nm FinFET 工艺库，输入数据包括详细布局后的 DEF、SPEF 寄生参数文件、时序裕量 CSV 以及时序约束文件。
 
 \begin{table}[htbp]
   \centering
-  \caption{Benchmark 设计基本信息}
+  \caption{基准测试设计基本信息}
   \label{tab:ch5-benchmarks}
   \small
   \setlength{\tabcolsep}{4pt}
@@ -64,7 +64,7 @@
   \end{adjustbox}
 \end{table}
 
-表~\ref{tab:ch5-benchmarks} 列出了各设计的基本信息。可以看出，benchmark 集合在规模和时序违例严重程度上均具有较大跨度。例如，\texttt{netcard\_fast} 的初始 TNS 达到 -345,584,000 ps，属于时序极度紧张的大规模设计；而 \texttt{des} 的初始 TNS 仅为 -2,049.19 ps，属于小规模且时序违例较轻的设计。这种多样性有助于全面评估本文方法在不同场景下的适用性。
+表~\ref{tab:ch5-benchmarks} 列出了各设计的基本信息。可以看出，基准测试集合在规模和时序违例严重程度上均具有较大跨度。例如，\texttt{netcard\_fast} 的初始 TNS 达到 -345,584,000 ps，属于时序极度紧张的大规模设计；而 \texttt{des} 的初始 TNS 仅为 -2,049.19 ps，属于小规模且时序违例较轻的设计。这种多样性有助于全面评估本文方法在不同场景下的适用性。
 
 \subsection{对照组设置}
 
@@ -80,13 +80,13 @@ CPU 与 GPU 模式使用同一二进制文件，仅通过命令行标志切换�
 
 \subsection{统一评测流程}
 
-评估流程如下：首先，优化工具读取 LEF/DEF/SPEF/slack 数据，执行重定位与门尺寸优化（或 OpenROAD Resizer 的完整优化流程），输出优化后的 DEF 和 changelist；随后，OpenROAD 对优化结果进行合法化、全局布线、寄生参数提取和静态时序分析；最后，从 OpenSTA 报告中提取 TNS、WNS、总功耗和合法化 HPWL，计算综合评分。
+评估流程如下：首先，优化工具读取 LEF/DEF/SPEF/时序裕量数据，执行重定位与门尺寸优化（或 OpenROAD Resizer 的完整优化流程），输出优化后的 DEF 和变更清单；随后，OpenROAD 对优化结果进行合法化、全局布线、寄生参数提取和静态时序分析；最后，从 OpenSTA 报告中提取 TNS、WNS、总功耗和合法化 HPWL，计算综合评分。
 
 \section{参数设置与评价方法}
 
 \subsection{核心参数配置}
 
-本文方法的主要参数如表~\ref{tab:ch5-params} 所示。这些参数在全部 13 个 benchmark 上保持一致，未针对单个设计进行调参，以验证方法的通用性。
+本文方法的主要参数如表~\ref{tab:ch5-params} 所示。这些参数在全部 13 个基准测试上保持一致，未针对单个设计进行调参，以验证方法的通用性。
 
 \begin{table}[htbp]
   \centering
@@ -111,7 +111,7 @@ Elmore 延迟权重 $w_e = 18$ 和位移惩罚权重 $w_d = 0.022$ 是通过早�
 
 \subsection{评价指标定义}
 
-本文采用与 ICCAD 评测一致的综合评分方式。对每个 benchmark，定义四个子指标的百分比变化：
+本文采用与 ICCAD 评测一致的综合评分方式。对每个基准测试，定义四个子指标的百分比变化：
 
 \begin{equation}
   \begin{aligned}
@@ -122,14 +122,14 @@ Elmore 延迟权重 $w_e = 18$ 和位移惩罚权重 $w_d = 0.022$ 是通过早�
   \end{aligned}
 \end{equation}
 
-注意 TNS 和 WNS 为负值，其百分比变化为正表示时序改善（绝对值减小）；功耗和 HPWL 的公式方向亦使正值为改善。对每个 benchmark 设计 $i$，其综合评分为四项之和：
+注意 TNS 和 WNS 为负值，其百分比变化为正表示时序改善（绝对值减小）；功耗和 HPWL 的公式方向亦使正值为改善。对每个基准测试设计 $i$，其综合评分为四项之和：
 
 \begin{equation}
   \text{score}_i = \mathrm{TNS}_{\%,i} + \mathrm{WNS}_{\%,i} + \mathrm{Power}_{\%,i} + \mathrm{HPWL}_{\%,i}.
   \label{eq:ch5-score}
 \end{equation}
 
-为衡量方法在全部 benchmark 上的整体优化效果，定义 \texttt{summary\_score} 为各子指标跨 benchmark 的百分比均值之和：
+为衡量方法在全部基准测试上的整体优化效果，定义 \texttt{summary\_score} 为各子指标跨基准测试的百分比均值之和：
 
 \begin{equation}
   \texttt{summary\_score} = \overline{\mathrm{TNS}_{\%}} + \overline{\mathrm{WNS}_{\%}} + \overline{\mathrm{Power}_{\%}} + \overline{\mathrm{HPWL}_{\%}},
@@ -147,7 +147,7 @@ Elmore 延迟权重 $w_e = 18$ 和位移惩罚权重 $w_d = 0.022$ 是通过早�
   \overline{\mathrm{Power}_{\%}} = -0.67,\quad
   \overline{\mathrm{HPWL}_{\%}} = +1.85,
 \]
-因此 \texttt{summary\_score} $= +8.54 + 4.29 - 0.67 + 1.85 = +14.01$。需注意 \texttt{summary\_score} 并非各 benchmark 综合评分的简单求和（后者记为 \texttt{total\_score}，CPU 模式下为 +182.24）。运行时间方面，记录每个设计的端到端运行时间（含文件解析、优化和结果输出），并计算不同方案之间的加速比。
+因此汇总评分 $= +8.54 + 4.29 - 0.67 + 1.85 = +14.01$。需注意 \texttt{summary\_score} 并非各基准测试综合评分的简单求和（后者记为总评分，CPU 模式下为 +182.24）。运行时间方面，记录每个设计的端到端运行时间（含文件解析、优化和结果输出），并计算不同方案之间的加速比。
 
 \section{优化质量结果分析}
 
@@ -186,30 +186,30 @@ Elmore 延迟权重 $w_e = 18$ 和位移惩罚权重 $w_d = 0.022$ 是通过早�
   \parbox{0.92\textwidth}{\footnotesize 注：TNS、WNS、Pwr（Power）、HPWL 均为百分比变化（\%），正值表示改善。Sc.（Score）为四项之和。OpenROAD 的 \texttt{ariane} 设计布局不合法（软件存在bug），HPWL对应Score 记为 NA；汇总行按子指标均值聚合（式~\ref{eq:ch5-summary-score}），NA 项不参与均值计算。}
 \end{sidewaystable}
 
-表~\ref{tab:ch5-quality-all} 给出了 CPU 模式、GPU 模式和 OpenROAD Resizer 三种方案下 13 个 benchmark 的优化质量结果。
+表~\ref{tab:ch5-quality-all} 给出了 CPU 模式、GPU 模式和 OpenROAD Resizer 三种方案下 13 个基准测试的优化质量结果。
 
-从全局结果来看，本文方法在 13 个 benchmark 上的 CPU 模式 \texttt{summary\_score} 为 +14.01，GPU 模式为 +14.07，两者差异仅为 +0.06。这表明 GPU 加速在保持优化质量基本一致的前提下完成了候选点评分的并行化，未因浮点精度差异或执行顺序变化引入显著的质量退化。
+从全局结果来看，本文方法在 13 个基准测试上的 CPU 模式汇总评分为 +14.01，GPU 模式为 +14.07，两者差异仅为 +0.06。这表明 GPU 加速在保持优化质量基本一致的前提下完成了候选点评分的并行化，未因浮点精度差异或执行顺序变化引入显著的质量退化。
 
-与 OpenROAD Resizer 相比，本文方法在全局综合评分上具有明显优势。OpenROAD Resizer 的 \texttt{summary\_score} 为 -78.51，主要受 \texttt{ariane} 设计的极端负收益（TNS -960.13\%，WNS -199.78\%）拖累。由于 \texttt{ariane} 的 HPWL 数据在 OpenROAD 评估中缺失（合法化后线长报告不可用），该设计的综合评分记为 NA。汇总行的 \texttt{summary\_score} 按式~\ref{eq:ch5-summary-score} 由各子指标的跨 benchmark 均值聚合得到，NA 项不参与对应子指标的均值计算。若排除 \texttt{ariane}，OpenROAD 在其余 12 个设计上的 \texttt{mean\_score}（即各 case score 的算术平均）为 +10.63，而本文 GPU 模式的 \texttt{mean\_score} 为 +14.08，仍具有优势。
+与 OpenROAD Resizer 相比，本文方法在全局综合评分上具有明显优势。OpenROAD Resizer 的汇总评分为 -78.51，主要受 \texttt{ariane} 设计的极端负收益（TNS -960.13\%，WNS -199.78\%）拖累。由于 \texttt{ariane} 的 HPWL 数据在 OpenROAD 评估中缺失（合法化后线长报告不可用），该设计的综合评分记为 NA。汇总行的汇总评分按式~\ref{eq:ch5-summary-score} 由各子指标的跨基准测试均值聚合得到，NA 项不参与对应子指标的均值计算。若排除 \texttt{ariane}，OpenROAD 在其余 12 个设计上的平均评分（即各单例评分的算术平均）为 +10.63，而本文 GPU 模式的平均评分为 +14.08，仍具有优势。
 
-在四个子指标中，本文方法的 TNS 改善最为显著（CPU +8.54\%，GPU +8.55\%），WNS 次之（CPU +4.29\%，GPU +4.34\%）。这说明本文方法对全局时序分布的改善效果优于最坏路径的单一修复，符合基于 levelization 和关键单元筛选的优化策略的预期。HPWL 在所有设计上平均改善 +1.85\%，说明候选位置评分中的 HPWL 项有效引导了线长优化。功耗方面，本文方法平均变化为 -0.67\%，即功耗略有增加，这主要源于后置 sizing 中部分关键单元被 upsizing 为驱动能力更强的版本。相比之下，OpenROAD Resizer 的功耗平均改善 +3.18\%，这得益于其内置的功耗感知优化策略。
+在四个子指标中，本文方法的 TNS 改善最为显著（CPU +8.54\%，GPU +8.55\%），WNS 次之（CPU +4.29\%，GPU +4.34\%）。这说明本文方法对全局时序分布的改善效果优于最坏路径的单一修复，符合基于层次化和关键单元筛选的优化策略的预期。HPWL 在所有设计上平均改善 +1.85\%，说明候选位置评分中的 HPWL 项有效引导了线长优化。功耗方面，本文方法平均变化为 -0.67\%，即功耗略有增加，这主要源于后置尺寸优化中部分关键单元被增大尺寸为驱动能力更强的版本。相比之下，OpenROAD Resizer 的功耗平均改善 +3.18\%，这得益于其内置的功耗感知优化策略。
 
 \begin{figure}[htbp]
   \centering
   \includegraphics[width=\textwidth]{chapters/ch05_experiments/figures/score_comparison.pdf}
-  \caption{CPU、GPU 与 OpenROAD 三种方案下各 benchmark 综合评分对比}
+  \caption{CPU、GPU 与 OpenROAD 三种方案下各基准测试综合评分对比}
   \label{fig:ch5-score-comparison}
 \end{figure}
 
-图~\ref{fig:ch5-score-comparison} 以柱状图形式展示了三种方案下各 benchmark 的综合评分。可以直观看出，本文 CPU/GPU 两种模式的结果高度一致，且在大多数设计上优于 OpenROAD Resizer。OpenROAD 在 \texttt{fpu}（+113.23）、\texttt{pci\_bridge32}（+20.09）和 \texttt{tv80s}（+16.49）上表现较好，但在 \texttt{ariane}、\texttt{aes} 和 \texttt{des} 上出现严重负收益。
+图~\ref{fig:ch5-score-comparison} 以柱状图形式展示了三种方案下各基准测试的综合评分。可以直观看出，本文 CPU/GPU 两种模式的结果高度一致，且在大多数设计上优于 OpenROAD Resizer。OpenROAD 在 \texttt{fpu}（+113.23）、\texttt{pci\_bridge32}（+20.09）和 \texttt{tv80s}（+16.49）上表现较好，但在 \texttt{ariane}、\texttt{aes} 和 \texttt{des} 上出现严重负收益。
 
 \subsection{正收益设计分析}
 
-在 13 个 benchmark 中，本文方法在 10 个设计上取得了正的综合评分。其中 \texttt{aes\_cipher\_top}（+69.39）、\texttt{netcard\_fast}（+57.52/+58.28）和 \texttt{fpu}（+39.83）三个设计的改善最为显著。
+在 13 个基准测试中，本文方法在 10 个设计上取得了正的综合评分。其中 \texttt{aes\_cipher\_top}（+69.39）、\texttt{netcard\_fast}（+57.52/+58.28）和 \texttt{fpu}（+39.83）三个设计的改善最为显著。
 
-\texttt{aes\_cipher\_top} 是一个中等规模的加密模块（约 2.1 万实例），其初始 TNS 为 -13,967.68 ps。优化后 TNS 改善 38.98\%，WNS 改善 27.58\%。相比之下，OpenROAD Resizer 在该设计上的 TNS 改善为 14.18\%，WNS 改善为 12.15\%，综合评分为 +20.03，远低于本文方法的 +69.39。加密算法的 datapath 通常具有明显的层次结构，本文的 levelization 策略能够有效识别关键时序路径上的门单元，局部搜索窗口也能在合理的空间内找到更优的候选位置。
+\texttt{aes\_cipher\_top} 是一个中等规模的加密模块（约 2.1 万实例），其初始 TNS 为 -13,967.68 ps。优化后 TNS 改善 38.98\%，WNS 改善 27.58\%。相比之下，OpenROAD Resizer 在该设计上的 TNS 改善为 14.18\%，WNS 改善为 12.15\%，综合评分为 +20.03，远低于本文方法的 +69.39。加密算法的数据通路通常具有明显的层次结构，本文的层次化策略能够有效识别关键时序路径上的门单元，局部搜索窗口也能在合理的空间内找到更优的候选位置。
 
-\texttt{netcard\_fast} 是 benchmark 中规模最大的设计之一（约 28.8 万实例），其初始 TNS 高达 -345,584,000 ps。尽管时序违例极为严重，本文方法仍实现了 TNS 33.18\%/33.33\% 和 WNS 17.40\%/18.03\% 的改善，同时功耗改善 5.36\%。OpenROAD Resizer 在该设计上的 TNS 改善仅为 3.06\%，WNS 改善为 2.76\%，综合评分为 +6.97。这表明对于大规模设计，本文的局部搜索窗口和关键单元筛选机制能够有效聚焦优化资源，而 OpenROAD 的全局优化策略在如此大规模的设计上效果有限。
+\texttt{netcard\_fast} 是基准测试中规模最大的设计之一（约 28.8 万实例），其初始 TNS 高达 -345,584,000 ps。尽管时序违例极为严重，本文方法仍实现了 TNS 33.18\%/33.33\% 和 WNS 17.40\%/18.03\% 的改善，同时功耗改善 5.36\%。OpenROAD Resizer 在该设计上的 TNS 改善仅为 3.06\%，WNS 改善为 2.76\%，综合评分为 +6.97。这表明对于大规模设计，本文的局部搜索窗口和关键单元筛选机制能够有效聚焦优化资源，而 OpenROAD 的全局优化策略在如此大规模的设计上效果有限。
 
 \texttt{fpu}（浮点运算单元，约 4.6 万实例）的 TNS 改善 21.97\%，WNS 改善 16.79\%。值得注意的是，OpenROAD Resizer 在该设计上表现优异（综合评分 +113.23），TNS 改善 46.26\%，WNS 改善 67.30\%。这是因为 OpenROAD 的 Resizer 包含缓冲器插入功能，对于浮点单元中的长互连线，缓冲器插入能够显著改善延迟。本文方法未包含缓冲器插入，因此在该设计上的改善幅度不如 OpenROAD。
 
@@ -227,7 +227,7 @@ Elmore 延迟权重 $w_e = 18$ 和位移惩罚权重 $w_d = 0.022$ 是通过早�
 
 \subsection{全局运行时间结果}
 
-表~\ref{tab:ch5-runtime} 给出了 CPU、GPU 和 OpenROAD Resizer 三种方案下各 benchmark 的端到端运行时间。
+表~\ref{tab:ch5-runtime} 给出了 CPU、GPU 和 OpenROAD Resizer 三种方案下各基准测试的端到端运行时间。
 
 \begin{table}[htbp]
   \centering
@@ -269,7 +269,7 @@ Elmore 延迟权重 $w_e = 18$ 和位移惩罚权重 $w_d = 0.022$ 是通过早�
   \label{fig:ch5-runtime-comparison}
 \end{figure}
 
-图~\ref{fig:ch5-runtime-comparison} 展示了三种方案的运行时间对比（使用对数坐标以更好地展示差异）。可以观察到，本文方法在所有 13 个 benchmark 上的运行时间均显著低于 OpenROAD Resizer。特别是在大规模设计上，OpenROAD 的运行时间急剧增长：\texttt{mempool\_tile\_wrap} 耗时 4354 秒（约 72 分钟），\texttt{ariane} 耗时 2815 秒（约 47 分钟），\texttt{netcard\_fast} 耗时 1583 秒（约 26 分钟）。而本文 GPU 模式在这些设计上的运行时间分别为 161 秒、68 秒和 320 秒，加速比分别达到 27$\times$、41$\times$ 和 5$\times$。
+图~\ref{fig:ch5-runtime-comparison} 展示了三种方案的运行时间对比（使用对数坐标以更好地展示差异）。可以观察到，本文方法在所有 13 个基准测试上的运行时间均显著低于 OpenROAD Resizer。特别是在大规模设计上，OpenROAD 的运行时间急剧增长：\texttt{mempool\_tile\_wrap} 耗时 4354 秒（约 72 分钟），\texttt{ariane} 耗时 2815 秒（约 47 分钟），\texttt{netcard\_fast} 耗时 1583 秒（约 26 分钟）。而本文 GPU 模式在这些设计上的运行时间分别为 161 秒、68 秒和 320 秒，加速比分别达到 27$\times$、41$\times$ 和 5$\times$。
 
 \subsection{加速效果分析}
 
@@ -281,7 +281,7 @@ Elmore 延迟权重 $w_e = 18$ 和位移惩罚权重 $w_d = 0.022$ 是通过早�
 
 第三，本文方法通过关键单元筛选和局部搜索窗口有效控制了优化规模，而 OpenROAD Resizer 倾向于对全设计进行扫描式优化。
 
-在 CPU/GPU 对比方面，两个最大规模的设计 \texttt{NV\_NVDLA\_partition\_c}（31 万实例）和 \texttt{netcard\_fast}（28.8 万实例）获得了最显著的 GPU 加速，分别为 11.3\%（0.887$\times$）和 6.2\%（0.938$\times$）。而中小规模设计（< 6 万实例）在 GPU 模式下反而略慢，加速比在 1.01$\times$ 到 1.06$\times$ 之间。这是因为数据上传和回传的固定开销在小设计中占比更高，GPU kernel 启动和同步的开销在候选点数量较少时相对更显著。
+在 CPU/GPU 对比方面，两个最大规模的设计 \texttt{NV\_NVDLA\_partition\_c}（31 万实例）和 \texttt{netcard\_fast}（28.8 万实例）获得了最显著的 GPU 加速，分别为 11.3\%（0.887$\times$）和 6.2\%（0.938$\times$）。而中小规模设计（< 6 万实例）在 GPU 模式下反而略慢，加速比在 1.01$\times$ 到 1.06$\times$ 之间。这是因为数据上传和回传的固定开销在小设计中占比更高，GPU 内核启动和同步的开销在候选点数量较少时相对更显著。
 
 从 GPU 活动时间统计来看，13 个设计的 GPU 上传总时间为 2.394 秒，计算时间为 1.852 秒，下载时间为 0.496 秒，合计 4.742 秒。这意味着 GPU 实际计算时间仅占总运行时间的不到 0.4\%，大部分时间仍消耗在 CPU 侧的控制流和数据管理上。
 
@@ -298,7 +298,7 @@ Elmore 延迟权重 $w_e = 18$ 和位移惩罚权重 $w_d = 0.022$ 是通过早�
 
 \subsection{案例一：\texttt{netcard\_fast}}
 
-\texttt{netcard\_fast} 是 benchmark 中规模最大的设计，包含约 28.8 万实例和 28.2 万网络，初始 TNS 为 -345,584,000 ps，WNS 为 -34,365.78 ps，属于时序极度紧张的设计。
+\texttt{netcard\_fast} 是基准测试中规模最大的设计，包含约 28.8 万实例和 28.2 万网络，初始 TNS 为 -345,584,000 ps，WNS 为 -34,365.78 ps，属于时序极度紧张的设计。
 
 \begin{table}[htbp]
   \centering
@@ -324,7 +324,7 @@ Elmore 延迟权重 $w_e = 18$ 和位移惩罚权重 $w_d = 0.022$ 是通过早�
 
 \subsection{案例二：\texttt{NV\_NVDLA\_partition\_c}}
 
-\texttt{NV\_NVDLA\_partition\_c} 是 benchmark 中实例数最多的设计（约 31 万实例），属于 NVIDIA 深度学习加速器 NVDLA 的一个分区。
+\texttt{NV\_NVDLA\_partition\_c} 是基准测试中实例数最多的设计（约 31 万实例），属于 NVIDIA 深度学习加速器 NVDLA 的一个分区。
 
 \begin{table}[htbp]
   \centering
@@ -380,7 +380,7 @@ OpenROAD 在该设计上表现更好的原因在于：其 Resizer 使用了完�
 
 \section{消融实验分析}
 
-为验证本文方法中各关键设计的有效性，本节进行两组消融实验：（1）将 Elmore 延迟权重设为零（\texttt{elmore\_w0}），验证时序驱动成本项的作用；（2）关闭后置 sizing（\texttt{sizing\_off}），验证 sizing 阶段的贡献。
+为验证本文方法中各关键设计的有效性，本节进行两组消融实验：（1）将 Elmore 延迟权重设为零（\texttt{elmore\_w0}），验证时序驱动成本项的作用；（2）关闭后置尺寸优化（\texttt{sizing\_off}），验证尺寸优化阶段的贡献。
 
 \subsection{Elmore 延迟成本项消融}
 
@@ -409,24 +409,24 @@ OpenROAD 在该设计上表现更好的原因在于：其 Resizer 使用了完�
     \texttt{mc\_top} & -7.45 & -0.65 & +6.79 & +1.81s \\
     \texttt{ac97\_top} & -21.66 & -13.49 & +8.17 & +3.65s \\
     \midrule
-    \textbf{summary\_score} & \textbf{+14.07} & \textbf{+3.48} & \textbf{-10.59} & +37.86s \\
+    \textbf{汇总评分} & \textbf{+14.07} & \textbf{+3.48} & \textbf{-10.59} & +37.86s \\
     \bottomrule
   \end{tabular}
 \end{table}
 
-如表~\ref{tab:ch5-ablation-elmore} 所示，去除 Elmore 延迟成本项后，\texttt{summary\_score} 从 +14.07 下降至 +3.48，降幅达 10.59。结果表明，Elmore 延迟项在评分函数中起到了关键作用。
+如表~\ref{tab:ch5-ablation-elmore} 所示，去除 Elmore 延迟成本项后，汇总评分从 +14.07 下降至 +3.48，降幅达 10.59。结果表明，Elmore 延迟项在评分函数中起到了关键作用。
 
 受影响最严重的设计是 \texttt{netcard\_fast}（-60.61）、\texttt{fpu}（-28.81）和 \texttt{aes}（-27.85）。这些设计的共同特征是初始时序违例严重，关键路径较长，Elmore 延迟项能够有效引导候选位置选择以改善时序。去除该项后，评分函数仅关注 HPWL 和位移，优化方向偏离了时序关键区域。
 
 值得注意的是，\texttt{ac97\_top} 和 \texttt{mc\_top} 在去除 Elmore 项后反而有所改善（分别从 -21.66 升至 -13.49，从 -7.45 升至 -0.65）。这进一步印证了前文的分析：对于高扇出网络密集的设计，Elmore 近似的精度不足可能导致错误的优化方向。当去除 Elmore 项后，评分函数退化为纯物理驱动，反而避免了由不精确时序估计引入的负面效果。
 
-\subsection{后置 Sizing 消融}
+\subsection{后置尺寸优化消融}
 
-在该实验中，关闭后置 sizing 阶段（\texttt{ENABLE\_SIZING=0}），仅保留重定位优化。
+在该实验中，关闭后置尺寸优化阶段（\texttt{ENABLE\_SIZING=0}），仅保留重定位优化。
 
 \begin{table}[htbp]
   \centering
-  \caption{后置 sizing 消融实验结果}
+  \caption{后置尺寸优化消融实验结果}
   \label{tab:ch5-ablation-sizing}
   \small
   \begin{tabular}{lrrrr}
@@ -447,21 +447,21 @@ OpenROAD 在该设计上表现更好的原因在于：其 Resizer 使用了完�
     \texttt{mc\_top} & -7.45 & -6.68 & +0.76 & -45.47s \\
     \texttt{ac97\_top} & -21.66 & -21.48 & +0.18 & -44.74s \\
     \midrule
-    \textbf{summary\_score} & \textbf{+14.07} & \textbf{+11.76} & \textbf{-2.32} & \textbf{-561.24s} \\
+    \textbf{汇总评分} & \textbf{+14.07} & \textbf{+11.76} & \textbf{-2.32} & \textbf{-561.24s} \\
     \bottomrule
   \end{tabular}
 \end{table}
 
-如表~\ref{tab:ch5-ablation-sizing} 所示，关闭 sizing 后 \texttt{summary\_score} 从 +14.07 下降至 +11.76，降幅为 2.32。这表明后置 sizing 对整体优化质量有正向贡献，但其贡献幅度小于 Elmore 延迟项（降幅 10.59）。
+如表~\ref{tab:ch5-ablation-sizing} 所示，关闭尺寸优化后 \texttt{summary\_score} 从 +14.07 下降至 +11.76，降幅为 2.32。这表明后置尺寸优化对整体优化质量有正向贡献，但其贡献幅度小于 Elmore 延迟项（降幅 10.59）。
 
-受影响最显著的设计是 \texttt{fpu}（-29.13）和 \texttt{pci\_bridge32}（-4.90）。\texttt{fpu} 包含大量算术运算单元，关键路径上的 BUF/INV 等缓冲单元较多，sizing 能够通过提升驱动能力直接改善延迟。
+受影响最显著的设计是 \texttt{fpu}（-29.13）和 \texttt{pci\_bridge32}（-4.90）。\texttt{fpu} 包含大量算术运算单元，关键路径上的缓冲器/反相器等缓冲单元较多，尺寸优化能够通过提升驱动能力直接改善延迟。
 
-运行时间方面，关闭 sizing 后总运行时间减少 561.24 秒（从 1195.10 秒降至 633.86 秒），降幅达 47\%。这主要源于 Liberty 库加载时间的消除（sizing\_on 模式下 Liberty 加载耗时 582.24 秒，sizing\_off 模式下为 0 秒）。
+运行时间方面，关闭尺寸优化后总运行时间减少 561.24 秒（从 1195.10 秒降至 633.86 秒），降幅达 47\%。这主要源于 Liberty（Liberty 库格式）库加载时间的消除（尺寸优化开启模式下 Liberty 加载耗时 582.24 秒，关闭模式下为 0 秒）。
 
 \begin{figure}[htbp]
   \centering
   \includegraphics[width=\textwidth]{chapters/ch05_experiments/figures/ablation_comparison.pdf}
-  \caption{消融实验结果对比：完整方案 vs.\ Elmore 权重为零 vs.\ 关闭 sizing}
+  \caption{消融实验结果对比：完整方案 vs.\ Elmore 权重为零 vs.\ 关闭尺寸优化}
   \label{fig:ch5-ablation}
 \end{figure}
 
@@ -469,7 +469,7 @@ OpenROAD 在该设计上表现更好的原因在于：其 Resizer 使用了完�
 
 \subsection{MLCAD 评分公式概述}
 
-MLCAD 2026 竞赛采用了一套多维度的评价体系，其最终得分由 PPA 改善、ERC 违例惩罚、运行时间和位移惩罚等部分组成\cite{mlcad2026contest}。具体而言：
+MLCAD 2026 竞赛采用了一套多维度的评价体系，其最终得分由功耗-性能-面积（PPA）改善、电气规则检查（ERC）违例惩罚、运行时间和位移惩罚等部分组成\cite{mlcad2026contest}。具体而言：
 
 \begin{equation}
   S_{\text{final}} = S_{\text{PPA}} - P_{\text{ERC}} - R - P_{\text{dis}} - P_{\text{overflow}},
@@ -479,7 +479,7 @@ MLCAD 2026 竞赛采用了一套多维度的评价体系，其最终得分由 PP
 
 \begin{itemize}
   \item \textbf{PPA 评分} $S_{\text{PPA}} = w_{\text{tns}} \cdot \Delta_{\text{TNS}} + w_{\text{dpower}} \cdot \Delta_{\text{dpower}} + w_{\text{lpower}} \cdot \Delta_{\text{lpower}}$，其中 $\Delta_{\text{TNS}}$ 为归一化 TNS 改善，$\Delta_{\text{dpower}}$ 和 $\Delta_{\text{lpower}}$ 分别为动态功耗和泄漏功耗的归一化改善。
-  \item \textbf{ERC 违例惩罚} $P_{\text{ERC}}$ 包含 slew、capacitance 和 fanout 违例的加权和，各项违例按相对变化归一化。
+  \item \textbf{ERC 违例惩罚} $P_{\text{ERC}}$ 包含转换速率、电容和扇出违例的加权和，各项违例按相对变化归一化。
   \item \textbf{运行时间惩罚} $R = w_{\text{toolRuntime}} \cdot R_{\text{tool}} + w_{\text{flowRuntime}} \cdot R_{\text{flow}}$，其中 $R_{\text{tool}} = (t_{\text{tool}} - t_{\text{baseline}}) / t_{\text{baseline}}$。
   \item \textbf{位移惩罚} $P_{\text{dis}} = w_{\text{dis}} \cdot (D_{\text{avg}} - D_{\text{baseline}}) / D_{\text{baseline}}$。
   \item \textbf{布线溢出惩罚} $P_{\text{overflow}}$ 包含最大和总全局布线溢出的加权和。
@@ -496,7 +496,7 @@ MLCAD 2026 竞赛采用了一套多维度的评价体系，其最终得分由 PP
 
 \subsection{MLCAD 评分对比结果}
 
-本节使用 MLCAD 2026 竞赛的官方评估脚本，对本文 CUDA 方法和 OpenROAD 基线在 5 个 MLCAD benchmark 上进行评估对比。表~\ref{tab:ch5-mlcad-results} 给出了详细的评分结果。
+本节使用 MLCAD 2026 竞赛的官方评估脚本，对本文 CUDA 方法和 OpenROAD 基线在 5 个 MLCAD 基准测试上进行评估对比。表~\ref{tab:ch5-mlcad-results} 给出了详细的评分结果。
 
 \begin{sidewaystable}[p]
   \centering
@@ -537,7 +537,7 @@ MLCAD 2026 竞赛采用了一套多维度的评价体系，其最终得分由 PP
 \begin{figure}[htbp]
   \centering
   \includegraphics[width=\textwidth]{chapters/ch05_experiments/figures/mlcad_runtime_comparison.pdf}
-  \caption{MLCAD benchmark 运行时间对比：本文 CUDA 方法 vs.\ OpenROAD 基线}
+  \caption{MLCAD 基准测试运行时间对比：本文 CUDA 方法 vs.\ OpenROAD 基线}
   \label{fig:ch5-mlcad-runtime}
 \end{figure}
 
@@ -547,7 +547,7 @@ MLCAD 2026 竞赛采用了一套多维度的评价体系，其最终得分由 PP
 
 \textbf{PPA 评分}：本文 CUDA 方法的平均 $S_{\text{PPA}}$ 为 -0.188，说明在 TNS 和功耗的综合改善上仍有提升空间。其中 \texttt{ariane} 的 $S_{\text{PPA}}$ 为 -0.498，主要受 TNS 恶化影响（$\Delta_{\text{TNS}} = -0.501$）。\texttt{aes\_cipher\_top} 的 $S_{\text{PPA}}$ 为 +0.063，是唯一取得正 PPA 改善的设计。
 
-\textbf{ERC 违例惩罚}：本文 CUDA 方法在 \texttt{ariane} 上的 $P_{\text{ERC}}$ 为 0.617，主要源于 slew 违例增加（slew\_over\_sum 从 49.06 增至 79.31）。其余设计的 ERC 违例较少，惩罚接近零。
+\textbf{ERC 违例惩罚}：本文 CUDA 方法在 \texttt{ariane} 上的 $P_{\text{ERC}}$ 为 0.617，主要源于转换速率违例增加（slew\_over\_sum 从 49.06 增至 79.31）。其余设计的 ERC 违例较少，惩罚接近零。
 
 \textbf{运行时间惩罚}：本文 CUDA 方法的平均 $R$ 为 -0.381，说明运行时间相对 OpenROAD 基线有显著改善。其中 \texttt{ariane} 的 $R$ 为 -0.711（工具运行时间 124 秒 vs.\ 基线 962 秒），\texttt{NV\_NVDLA\_partition\_c} 的 $R$ 为 -0.714（工具运行时间 97 秒 vs.\ 基线 873 秒）。这验证了本文方法在运行效率上的优势。
 
@@ -564,11 +564,11 @@ MLCAD 2026 竞赛采用了一套多维度的评价体系，其最终得分由 PP
 
 \section{局限性讨论}
 
-尽管本文方法在多个 benchmark 上取得了正向优化效果，且在与 OpenROAD Resizer 的对比中展现出运行效率优势，但仍存在以下局限性，需要在后续工作中进一步改进。
+尽管本文方法在多个基准测试上取得了正向优化效果，且在与 OpenROAD Resizer 的对比中展现出运行效率优势，但仍存在以下局限性，需要在后续工作中进一步改进。
 
 \subsection{端到端加速幅度有限}
 
-GPU 加速仅覆盖候选点评分阶段，端到端总加速约为 2.5\%。从运行时间分解来看，proposal 构建、冲突消解和 sizing 等阶段仍由 CPU 执行，且这些阶段的总耗时远超 GPU 评分。具体而言，13 个 benchmark 的 GPU 计算时间总计仅 1.852 秒，而 CPU 侧重定位总耗时约 423 秒，Liberty 库加载耗时约 582 秒。这意味着候选点评分已不是端到端流程中的唯一瓶颈，后续工作需重点关注 proposal 构建的并行化和 Liberty 加载的优化。
+GPU 加速仅覆盖候选点评分阶段，端到端总加速约为 2.5\%。从运行时间分解来看，方案构建、冲突消解和尺寸优化等阶段仍由 CPU 执行，且这些阶段的总耗时远超 GPU 评分。具体而言，13 个基准测试的 GPU 计算时间总计仅 1.852 秒，而 CPU 侧重定位总耗时约 423 秒，Liberty 库加载耗时约 582 秒。这意味着候选点评分已不是端到端流程中的唯一瓶颈，后续工作需重点关注方案构建的并行化和 Liberty 加载的优化。
 
 \subsection{Elmore 延迟模型的精度限制}
 
@@ -576,32 +576,32 @@ Elmore 延迟是一种快速近似模型，其核心假设是将互连网络简�
 
 \subsection{功耗优化的不足}
 
-本文方法的平均功耗变化为 -0.67\%，即功耗略有增加。这主要源于两方面：其一，sizing 阶段的 upsizing 操作增加了单元面积和泄漏功耗；其二，评分函数中未显式包含功耗成本项，功耗变化是重定位和 sizing 的副产品而非优化目标。在 MLCAD 竞赛评价体系中，功耗是 PPA 评分的重要组成部分，后续工作可在评分函数中引入功耗感知项，或在 sizing 阶段增加功耗约束。
+本文方法的平均功耗变化为 -0.67\%，即功耗略有增加。这主要源于两方面：其一，尺寸优化阶段的增大尺寸操作增加了单元面积和泄漏功耗；其二，评分函数中未显式包含功耗成本项，功耗变化是重定位和尺寸优化的副产品而非优化目标。在 MLCAD 竞赛评价体系中，功耗是 PPA 评分的重要组成部分，后续工作可在评分函数中引入功耗感知项，或在尺寸优化阶段增加功耗约束。
 
 \subsection{缓冲器插入尚未纳入主流程}
 
-缓冲器插入是详细布局后时序优化的重要手段，尤其适用于长互连线的延迟修复和 ERC 违例（max-cap、max-fanout、max-slew）的消除。从与 OpenROAD Resizer 的对比可以看出，OpenROAD 在 \texttt{fpu} 设计上的优异表现（+113.23 vs.\ 本文 +39.83）主要得益于其缓冲器插入能力。当前实现中，缓冲器插入仅作为研究背景和未来工作讨论，未纳入主 benchmark 流程。后续工作可在统一评价框架下集成缓冲器插入，形成 relocation + sizing + buffering 的三路协同优化。
+缓冲器插入是详细布局后时序优化的重要手段，尤其适用于长互连线的延迟修复和电气规则检查违例（max-cap、max-fanout、max-slew）的消除。从与 OpenROAD Resizer 的对比可以看出，OpenROAD 在 \texttt{fpu} 设计上的优异表现（+113.23 vs.\ 本文 +39.83）主要得益于其缓冲器插入能力。当前实现中，缓冲器插入仅作为研究背景和未来工作讨论，未纳入主基准测试流程。后续工作可在统一评价框架下集成缓冲器插入，形成重定位、尺寸优化与缓冲器插入的三路协同优化。
 
 \subsection{ERC 约束处理的不足}
 
-MLCAD 评分结果表明，本文方法在 \texttt{ariane} 设计上引入了额外的 slew 违例（$P_{\text{ERC}} = 0.617$）。当前实现未显式考虑 ERC 约束，评分函数中不包含 slew、capacitance 和 fanout 的惩罚项。后续工作可在候选点评分中引入 ERC 感知成本项，或在优化后增加 ERC 修复阶段。
+MLCAD 评分结果表明，本文方法在 \texttt{ariane} 设计上引入了额外的转换速率违例（$P_{\text{ERC}} = 0.617$）。当前实现未显式考虑 ERC 约束，评分函数中不包含转换速率、电容和扇出的惩罚项。后续工作可在候选点评分中引入 ERC 感知成本项，或在优化后增加 ERC 修复阶段。
 
 \subsection{参数通用性与设计自适应性}
 
-本文在全部 13 个 benchmark 上使用统一的参数配置，未针对单个设计进行调参。这虽然验证了方法的通用性，但也意味着方法未能充分适应不同设计的结构特征。MLCAD 2026 竞赛的核心理念正是"设计自适应的 EDA 工具"，即算法行为应根据设计特征动态调整。后续工作可探索基于设计特征的参数自动调优或基于 LLM 的算法自适应生成。
+本文在全部 13 个基准测试上使用统一的参数配置，未针对单个设计进行调参。这虽然验证了方法的通用性，但也意味着方法未能充分适应不同设计的结构特征。MLCAD 2026 竞赛的核心理念正是"设计自适应的 EDA 工具"，即算法行为应根据设计特征动态调整。后续工作可探索基于设计特征的参数自动调优或基于 LLM 的算法自适应生成。
 
 \section{本章小结}
 
 本章通过系统的实验验证了本文提出的时序驱动增量式协同优化方法和混合 CPU/GPU 加速方案的有效性，并与 OpenROAD Resizer 进行了全面对比。主要结论如下：
 
-第一，在优化质量方面，本文方法在 13 个 ICCAD benchmark 上的 CPU 模式 \texttt{summary\_score} 为 +14.01，GPU 模式为 +14.07，两者差异仅 +0.06，表明 GPU 加速在保持 QoR 基本一致的前提下完成了并行化。与 OpenROAD Resizer 相比（\texttt{summary\_score} = -78.51），本文方法在全局综合评分上具有明显优势。TNS 平均改善 +8.55\%，WNS 平均改善 +4.34\%，HPWL 平均改善 +1.85\%。
+第一，在优化质量方面，本文方法在 13 个 ICCAD 基准测试上的 CPU 模式汇总评分为 +14.01，GPU 模式为 +14.07，两者差异仅 +0.06，表明 GPU 加速在保持 QoR 基本一致的前提下完成了并行化。与 OpenROAD Resizer 相比（汇总评分为 -78.51），本文方法在全局综合评分上具有明显优势。TNS 平均改善 +8.55\%，WNS 平均改善 +4.34\%，HPWL 平均改善 +1.85\%。
 
 第二，在运行时间方面，本文 GPU 模式总运行时间 1203.142 秒，相对 CPU 模式（1234.452 秒）加速约 2.5\%，相对 OpenROAD Resizer（11,347.821 秒）加速约 9.4$\times$。大规模设计（\texttt{NV\_NVDLA\_partition\_c}、\texttt{netcard\_fast}）GPU 加速效果更显著（分别为 11.3\% 和 6.2\%）。
 
-第三，消融实验验证了 Elmore 延迟成本项和后置 sizing 的有效性。去除 Elmore 项后 \texttt{summary\_score} 从 +14.07 降至 +3.48（降幅 10.59），关闭 sizing 后降至 +11.76（降幅 2.32）。Elmore 项是本文方法最核心的贡献因素，sizing 提供了补充性改善。
+第三，消融实验验证了 Elmore 延迟成本项和后置尺寸优化的有效性。去除 Elmore 项后汇总评分从 +14.07 降至 +3.48（降幅 10.59），关闭尺寸优化后降至 +11.76（降幅 2.32）。Elmore 项是本文方法最核心的贡献因素，尺寸优化提供了补充性改善。
 
 第四，典型案例分析揭示了方法在不同设计上的行为差异。\texttt{netcard\_fast} 等大规模设计受益于 GPU 并行加速和局部搜索策略，在优化质量和运行时间上均优于 OpenROAD。\texttt{ac97\_top} 等高扇出网络密集设计因 Elmore 近似精度限制表现不佳，OpenROAD 的完整 STA 引擎在该类设计上更具优势。
 
-第五，在 MLCAD 2026 竞赛评分体系下，本文 CUDA 方法在 5 个 benchmark 上的平均 $S_{\text{final}}$ 为 +0.007，优于 OpenROAD 基线（平均 -0.605）。主要优势在于运行时间效率（$R$ 平均 -0.381），主要不足在于 PPA 改善和 ERC 约束处理。
+第五，在 MLCAD 2026 竞赛评分体系下，本文 CUDA 方法在 5 个基准测试上的平均 $S_{\text{final}}$ 为 +0.007，优于 OpenROAD 基线（平均 -0.605）。主要优势在于运行时间效率（$R$ 平均 -0.381），主要不足在于 PPA 改善和 ERC 约束处理。
 
 总体而言，本文方法在详细布局后时序优化问题上取得了有效的优化质量和显著的运行时间优势，同时明确了当前实现的瓶颈和局限性，为后续优化方向提供了清晰的路径。
