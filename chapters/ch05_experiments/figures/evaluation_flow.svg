@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 200" width="920" height="200">
+  <defs>
+    <marker id="arrowhead" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+      <polygon points="0 0, 10 3.5, 0 7" fill="#555"/>
+    </marker>
+    <style>
+      text { font-family: "Noto Sans SC", "Microsoft YaHei", "SimHei", sans-serif; }
+    </style>
+  </defs>
+
+  <!-- Background -->
+  <rect width="920" height="200" fill="#fafafa" rx="8"/>
+
+  <!-- Box 1: Input Data (blue) -->
+  <rect x="10" y="55" width="130" height="90" rx="10" fill="#e3f2fd" stroke="#1976d2" stroke-width="2"/>
+  <text x="75" y="90" text-anchor="middle" font-size="13" font-weight="bold" fill="#1565c0">输入数据</text>
+  <text x="75" y="110" text-anchor="middle" font-size="10.5" fill="#1565c0">(LEF/DEF/SPEF/Slack)</text>
+
+  <!-- Arrow 1 -->
+  <line x1="145" y1="100" x2="165" y2="100" stroke="#555" stroke-width="2" marker-end="url(#arrowhead)"/>
+
+  <!-- Box 2: Our Optimization Engine (green) -->
+  <rect x="170" y="55" width="140" height="90" rx="10" fill="#e8f5e9" stroke="#388e3c" stroke-width="2"/>
+  <text x="240" y="90" text-anchor="middle" font-size="13" font-weight="bold" fill="#2e7d32">本文优化引擎</text>
+  <text x="240" y="110" text-anchor="middle" font-size="10.5" fill="#2e7d32">(Relocate + Sizing)</text>
+
+  <!-- Arrow 2 -->
+  <line x1="315" y1="100" x2="335" y2="100" stroke="#555" stroke-width="2" marker-end="url(#arrowhead)"/>
+
+  <!-- Box 3: Optimized DEF + Changelist (teal) -->
+  <rect x="340" y="55" width="130" height="90" rx="10" fill="#e0f2f1" stroke="#00897b" stroke-width="2"/>
+  <text x="405" y="90" text-anchor="middle" font-size="13" font-weight="bold" fill="#00695c">优化后DEF</text>
+  <text x="405" y="110" text-anchor="middle" font-size="10.5" fill="#00695c">+ Changelist</text>
+
+  <!-- Arrow 3 -->
+  <line x1="475" y1="100" x2="495" y2="100" stroke="#555" stroke-width="2" marker-end="url(#arrowhead)"/>
+
+  <!-- Box 4: OpenROAD Legalization + Routing (orange) -->
+  <rect x="500" y="55" width="130" height="90" rx="10" fill="#fff3e0" stroke="#ef6c00" stroke-width="2"/>
+  <text x="565" y="85" text-anchor="middle" font-size="13" font-weight="bold" fill="#e65100">OpenROAD</text>
+  <text x="565" y="105" text-anchor="middle" font-size="10.5" fill="#e65100">合法化+布线</text>
+
+  <!-- Arrow 4 -->
+  <line x1="635" y1="100" x2="655" y2="100" stroke="#555" stroke-width="2" marker-end="url(#arrowhead)"/>
+
+  <!-- Box 5: OpenSTA Timing Analysis (orange) -->
+  <rect x="660" y="55" width="110" height="90" rx="10" fill="#fff8e1" stroke="#f9a825" stroke-width="2"/>
+  <text x="715" y="85" text-anchor="middle" font-size="13" font-weight="bold" fill="#f57f17">OpenSTA</text>
+  <text x="715" y="105" text-anchor="middle" font-size="10.5" fill="#f57f17">时序分析</text>
+
+  <!-- Arrow 5 -->
+  <line x1="775" y1="100" x2="795" y2="100" stroke="#555" stroke-width="2" marker-end="url(#arrowhead)"/>
+
+  <!-- Box 6: Result Metrics (purple) -->
+  <rect x="800" y="55" width="110" height="90" rx="10" fill="#f3e5f5" stroke="#7b1fa2" stroke-width="2"/>
+  <text x="855" y="80" text-anchor="middle" font-size="12" font-weight="bold" fill="#6a1b9a">结果指标</text>
+  <text x="855" y="98" text-anchor="middle" font-size="9.5" fill="#6a1b9a">(TNS/WNS</text>
+  <text x="855" y="113" text-anchor="middle" font-size="9.5" fill="#6a1b9a">/Power/HPWL)</text>
+
+  <!-- Title -->
+  <text x="460" y="25" text-anchor="middle" font-size="15" font-weight="bold" fill="#333">基准评估流程 (Evaluation Pipeline)</text>
+
+  <!-- Bottom caption -->
+  <text x="460" y="175" text-anchor="middle" font-size="10" fill="#888">图 5.1: 评估流程示意图 — 从输入数据到结果指标的完整流水线</text>
+</svg>

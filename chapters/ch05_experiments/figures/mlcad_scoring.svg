@@ -1,0 +1,109 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 450" width="900" height="450">
+  <defs>
+    <style>
+      text { font-family: "Noto Sans SC", "Microsoft YaHei", "SimHei", sans-serif; }
+    </style>
+  </defs>
+
+  <!-- Background -->
+  <rect width="900" height="450" fill="#fafafa" rx="8"/>
+
+  <!-- Title -->
+  <text x="450" y="28" text-anchor="middle" font-size="15" font-weight="bold" fill="#333">MLCAD 最终评分公式分解</text>
+
+  <!-- ==================== ROOT NODE ==================== -->
+  <rect x="340" y="45" width="220" height="38" rx="8" fill="#eceff1" stroke="#455a64" stroke-width="2"/>
+  <text x="450" y="69" text-anchor="middle" font-size="13" font-weight="bold" fill="#263238">S_final (最终得分)</text>
+
+  <!-- ==================== LEVEL 1 NODES ==================== -->
+
+  <!-- S_PPA (green, positive) -->
+  <rect x="30" y="130" width="155" height="36" rx="8" fill="#e8f5e9" stroke="#43a047" stroke-width="2"/>
+  <text x="107" y="153" text-anchor="middle" font-size="12" font-weight="bold" fill="#2e7d32">S_PPA (PPA评分)</text>
+
+  <!-- -P_ERC (red, penalty) -->
+  <rect x="210" y="130" width="145" height="36" rx="8" fill="#ffebee" stroke="#e53935" stroke-width="2"/>
+  <text x="282" y="153" text-anchor="middle" font-size="12" font-weight="bold" fill="#c62828">−P_ERC (ERC惩罚)</text>
+
+  <!-- -R (red, penalty) -->
+  <rect x="380" y="130" width="130" height="36" rx="8" fill="#ffebee" stroke="#e53935" stroke-width="2"/>
+  <text x="445" y="153" text-anchor="middle" font-size="12" font-weight="bold" fill="#c62828">−R (运行时间)</text>
+
+  <!-- -P_dis (red, penalty) -->
+  <rect x="535" y="130" width="145" height="36" rx="8" fill="#ffebee" stroke="#e53935" stroke-width="2"/>
+  <text x="607" y="153" text-anchor="middle" font-size="12" font-weight="bold" fill="#c62828">−P_dis (位移惩罚)</text>
+
+  <!-- -P_overflow (red, penalty) -->
+  <rect x="705" y="130" width="165" height="36" rx="8" fill="#ffebee" stroke="#e53935" stroke-width="2"/>
+  <text x="787" y="153" text-anchor="middle" font-size="12" font-weight="bold" fill="#c62828">−P_overflow (布线溢出)</text>
+
+  <!-- ==================== LINES: Root → Level 1 ==================== -->
+  <!-- Root to S_PPA -->
+  <line x1="450" y1="83" x2="107" y2="130" stroke="#666" stroke-width="1.5"/>
+  <!-- Root to -P_ERC -->
+  <line x1="450" y1="83" x2="282" y2="130" stroke="#666" stroke-width="1.5"/>
+  <!-- Root to -R -->
+  <line x1="450" y1="83" x2="445" y2="130" stroke="#666" stroke-width="1.5"/>
+  <!-- Root to -P_dis -->
+  <line x1="450" y1="83" x2="607" y2="130" stroke="#666" stroke-width="1.5"/>
+  <!-- Root to -P_overflow -->
+  <line x1="450" y1="83" x2="787" y2="130" stroke="#666" stroke-width="1.5"/>
+
+  <!-- ==================== LEVEL 2: S_PPA children (green) ==================== -->
+  <rect x="5" y="220" width="130" height="34" rx="6" fill="#c8e6c9" stroke="#66bb6a" stroke-width="1.5"/>
+  <text x="70" y="242" text-anchor="middle" font-size="11" fill="#1b5e20">w_tns · ΔTNS</text>
+
+  <rect x="5" y="268" width="130" height="34" rx="6" fill="#c8e6c9" stroke="#66bb6a" stroke-width="1.5"/>
+  <text x="70" y="289" text-anchor="middle" font-size="11" fill="#1b5e20">w_dpower · Δ动态功耗</text>
+
+  <rect x="5" y="316" width="130" height="34" rx="6" fill="#c8e6c9" stroke="#66bb6a" stroke-width="1.5"/>
+  <text x="70" y="337" text-anchor="middle" font-size="11" fill="#1b5e20">w_lpower · Δ泄漏功耗</text>
+
+  <!-- Lines: S_PPA → children -->
+  <line x1="107" y1="166" x2="70" y2="220" stroke="#66bb6a" stroke-width="1.2"/>
+  <line x1="107" y1="166" x2="70" y2="268" stroke="#66bb6a" stroke-width="1.2"/>
+  <line x1="107" y1="166" x2="70" y2="316" stroke="#66bb6a" stroke-width="1.2"/>
+
+  <!-- ==================== LEVEL 2: P_ERC children (red) ==================== -->
+  <rect x="175" y="220" width="120" height="34" rx="6" fill="#ffcdd2" stroke="#ef5350" stroke-width="1.5"/>
+  <text x="235" y="242" text-anchor="middle" font-size="11" fill="#b71c1c">slew 违例</text>
+
+  <rect x="175" y="268" width="120" height="34" rx="6" fill="#ffcdd2" stroke="#ef5350" stroke-width="1.5"/>
+  <text x="235" y="289" text-anchor="middle" font-size="11" fill="#b71c1c">capacitance 违例</text>
+
+  <rect x="175" y="316" width="120" height="34" rx="6" fill="#ffcdd2" stroke="#ef5350" stroke-width="1.5"/>
+  <text x="235" y="337" text-anchor="middle" font-size="11" fill="#b71c1c">fanout 违例</text>
+
+  <!-- Lines: P_ERC → children -->
+  <line x1="282" y1="166" x2="235" y2="220" stroke="#ef5350" stroke-width="1.2"/>
+  <line x1="282" y1="166" x2="235" y2="268" stroke="#ef5350" stroke-width="1.2"/>
+  <line x1="282" y1="166" x2="235" y2="316" stroke="#ef5350" stroke-width="1.2"/>
+
+  <!-- ==================== LEVEL 2: R children (red) ==================== -->
+  <rect x="360" y="240" width="140" height="34" rx="6" fill="#ffcdd2" stroke="#ef5350" stroke-width="1.5"/>
+  <text x="430" y="262" text-anchor="middle" font-size="11" fill="#b71c1c">R_tool (工具时间)</text>
+
+  <rect x="360" y="290" width="140" height="34" rx="6" fill="#ffcdd2" stroke="#ef5350" stroke-width="1.5"/>
+  <text x="430" y="312" text-anchor="middle" font-size="11" fill="#b71c1c">R_flow (流程时间)</text>
+
+  <!-- Lines: R → children -->
+  <line x1="445" y1="166" x2="430" y2="240" stroke="#ef5350" stroke-width="1.2"/>
+  <line x1="445" y1="166" x2="430" y2="290" stroke="#ef5350" stroke-width="1.2"/>
+
+  <!-- ==================== Formula annotation ==================== -->
+  <rect x="530" y="230" width="340" height="130" rx="8" fill="#fffde7" stroke="#f9a825" stroke-width="1.5" stroke-dasharray="5,3"/>
+  <text x="545" y="255" font-size="11.5" font-weight="bold" fill="#f57f17">评分公式：</text>
+  <text x="545" y="278" font-size="11" fill="#333">S_final = S_PPA − P_ERC − R − P_dis − P_overflow</text>
+  <text x="545" y="300" font-size="10.5" fill="#555">其中 S_PPA = w_tns·ΔTNS + w_dpower·ΔP_dyn + w_lpower·ΔP_leak</text>
+  <text x="545" y="318" font-size="10.5" fill="#555">绿色项为正向增益，红色项为惩罚项。</text>
+  <text x="545" y="338" font-size="10.5" fill="#555">Δ 表示优化后相对于基线的改善量。</text>
+
+  <!-- ==================== Legend ==================== -->
+  <rect x="530" y="380" width="16" height="12" rx="3" fill="#e8f5e9" stroke="#43a047" stroke-width="1"/>
+  <text x="552" y="391" font-size="10" fill="#555">正向增益项 (PPA改善)</text>
+  <rect x="700" y="380" width="16" height="12" rx="3" fill="#ffebee" stroke="#e53935" stroke-width="1"/>
+  <text x="722" y="391" font-size="10" fill="#555">惩罚项 (Penalty)</text>
+
+  <!-- Bottom caption -->
+  <text x="450" y="430" text-anchor="middle" font-size="10" fill="#888">图 5.2: MLCAD Contest 最终评分公式的层次分解结构</text>
+</svg>
