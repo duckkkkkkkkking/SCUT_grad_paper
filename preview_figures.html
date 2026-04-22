@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>论文图片预览</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 20px;
+            background: #f5f5f5;
+        }
+        h1 {
+            text-align: center;
+            color: #333;
+        }
+        .chapter {
+            margin: 30px 0;
+            padding: 20px;
+            background: white;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        .chapter h2 {
+            color: #4A86E8;
+            border-bottom: 2px solid #4A86E8;
+            padding-bottom: 10px;
+        }
+        .figure {
+            margin: 20px 0;
+            padding: 15px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            background: white;
+        }
+        .figure svg {
+            max-width: 100%;
+            height: auto;
+        }
+        .figure p {
+            margin: 10px 0 5px 0;
+            font-weight: bold;
+            color: #666;
+        }
+        .figure .caption {
+            font-size: 14px;
+            color: #333;
+            text-align: center;
+        }
+    </style>
+</head>
+<body>
+    <h1>论文图片预览</h1>
+    
+    <div class="chapter">
+        <h2>第1章 - 绪论</h2>
+        
+        <div class="figure">
+            <p>Figure 1.1: 本文研究问题在数字后端流程中的位置</p>
+            <object type="image/svg+xml" data="../chapters/ch01_introduction/figures/placement_context.svg" width="100%"></object>
+        </div>
+        
+        <div class="figure">
+            <p>Figure 1.2: 本文的技术路线与整体研究主线</p>
+            <object type="image/svg+xml" data="../chapters/ch01_introduction/figures/technical_route.svg" width="100%"></object>
+        </div>
+    </div>
+    
+    <div class="chapter">
+        <h2>第2章 - 相关算法与原理基础</h2>
+        
+        <div class="figure">
+            <p>Figure 2.1: LEF/DEF 器件形状建模与 pin 几何中心提取示意</p>
+            <object type="image/svg+xml" data="../chapters/ch02_background/figures/lef_def_modeling.svg" width="100%"></object>
+        </div>
+        
+        <div class="figure">
+            <p>Figure 2.2: Bounding Box 的形成与 HPWL 计算示意</p>
+            <object type="image/svg+xml" data="../chapters/ch02_background/figures/bbox_hpwl.svg" width="100%"></object>
+        </div>
+        
+        <div class="figure">
+            <p>Figure 2.3: 基于 RC 树的 Elmore 延迟传播示意</p>
+            <object type="image/svg+xml" data="../chapters/ch02_background/figures/elmore_rc_tree.svg" width="100%"></object>
+        </div>
+        
+        <div class="figure">
+            <p>Figure 2.4: Levelize 分层与"下游优先、同层并行"调度示意</p>
+            <object type="image/svg+xml" data="../chapters/ch02_background/figures/levelize_parallel.svg" width="100%"></object>
+        </div>
+        
+        <div class="figure">
+            <p>Figure 2.5: Prim-Dijkstra 与 Steinerize 权衡示意</p>
+            <object type="image/svg+xml" data="../chapters/ch02_background/figures/prim_dijkstra.svg" width="100%"></object>
+        </div>
+    </div>
+    
+    <div class="chapter">
+        <h2>第3章 - 增量式协同优化方法</h2>
+        
+        <div class="figure">
+            <p>Figure 3.1: 本文增量式协同优化方法的总体流程</p>
+            <object type="image/svg+xml" data="../chapters/ch03_method/figures/overall_flow.svg" width="100%"></object>
+        </div>
+        
+        <div class="figure">
+            <p>Figure 3.2: 局部搜索窗口、whitespace 候选位置与合法性约束示意</p>
+            <object type="image/svg+xml" data="../chapters/ch03_method/figures/search_window.svg" width="100%"></object>
+        </div>
+        
+        <div class="figure">
+            <p>Figure 3.3: 候选点评分函数的组成与三类代价含义</p>
+            <object type="image/svg+xml" data="../chapters/ch03_method/figures/scoring_function.svg" width="100%"></object>
+        </div>
+        
+        <div class="figure">
+            <p>Figure 3.4: 基于最小费用最大流的 net proposal 联合分配示意</p>
+            <object type="image/svg+xml" data="../chapters/ch03_method/figures/mcmf_proposal.svg" width="100%"></object>
+        </div>
+        
+        <div class="figure">
+            <p>Figure 3.5: 基于收益排序与交换检测的 greedy proposal 示意</p>
+            <object type="image/svg+xml" data="../chapters/ch03_method/figures/greedy_proposal.svg" width="100%"></object>
+        </div>
+        
+        <div class="figure">
+            <p>Figure 3.6: relocation 结束后的后置 sizing 流程</p>
+            <object type="image/svg+xml" data="../chapters/ch03_method/figures/sizing_flow.svg" width="100%"></object>
+        </div>
+    </div>
+</body>
+</html>
