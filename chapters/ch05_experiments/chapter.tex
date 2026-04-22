@@ -118,14 +118,21 @@ Elmore 延迟权重 $w_e = 18$ 和位移惩罚权重 $w_d = 0.022$ 是通过早�
   \end{aligned}
 \end{equation}
 
-注意 TNS 和 WNS 为负值，其百分比变化为正表示时序改善（绝对值减小）；功耗和 HPWL 的公式方向亦使正值为改善。综合评分为四项之和：
+注意 TNS 和 WNS 为负值，其百分比变化为正表示时序改善（绝对值减小）；功耗和 HPWL 的公式方向亦使正值为改善。对每个 benchmark 设计 $i$，其综合评分为四项之和：
 
 \begin{equation}
-  \text{score} = \mathrm{TNS}_{\%} + \mathrm{WNS}_{\%} + \mathrm{Power}_{\%} + \mathrm{HPWL}_{\%}.
+  \text{score}_i = \mathrm{TNS}_{\%,i} + \mathrm{WNS}_{\%,i} + \mathrm{Power}_{\%,i} + \mathrm{HPWL}_{\%,i}.
   \label{eq:ch5-score}
 \end{equation}
 
-全部 13 个 benchmark 的综合评分之和记为 \texttt{summary\_score}，用于衡量方法的整体优化效果。运行时间方面，记录每个设计的端到端运行时间（含文件解析、优化和结果输出），并计算不同方案之间的加速比。
+为衡量方法在全部 benchmark 上的整体优化效果，定义 \texttt{summary\_score} 为各子指标跨 benchmark 的百分比均值之和：
+
+\begin{equation}
+  \texttt{summary\_score} = \overline{\mathrm{TNS}_{\%}} + \overline{\mathrm{WNS}_{\%}} + \overline{\mathrm{Power}_{\%}} + \overline{\mathrm{HPWL}_{\%}},
+  \label{eq:ch5-summary-score}
+\end{equation}
+
+其中 $\overline{\mathrm{TNS}_{\%}} = \frac{1}{N}\sum_{i=1}^{N} \mathrm{TNS}_{\%,i}$，其余子指标同理。该定义与评测脚本 \texttt{score\_summary.txt} 的输出一致：例如 CPU 模式下 $\overline{\mathrm{TNS}_{\%}} = +8.54$，$\overline{\mathrm{WNS}_{\%}} = +4.29$，$\overline{\mathrm{Power}_{\%}} = -0.67$，$\overline{\mathrm{HPWL}_{\%}} = +1.85$，故 \texttt{summary\_score} $= +8.54 + 4.29 - 0.67 + 1.85 = +14.01$。需注意 \texttt{summary\_score} 并非各 benchmark 综合评分的简单求和（后者记为 \texttt{total\_score}，CPU 模式下为 +182.24）。运行时间方面，记录每个设计的端到端运行时间（含文件解析、优化和结果输出），并计算不同方案之间的加速比。
 
 \section{优化质量结果分析}
 
@@ -135,37 +142,39 @@ Elmore 延迟权重 $w_e = 18$ 和位移惩罚权重 $w_d = 0.022$ 是通过早�
   \centering
   \caption{三种方案优化质量对比}
   \label{tab:ch5-quality-all}
-  \small
-  \begin{tabular}{lrrrrrrrrrrrr}
+  \footnotesize
+  \begin{tabular}{lrrrrrrrrrrrrrrrr}
     \toprule
-    & \multicolumn{4}{c}{\textbf{本文 CPU 模式}} & \multicolumn{4}{c}{\textbf{本文 GPU 模式}} & \multicolumn{4}{c}{\textbf{OpenROAD Resizer}} \\
-    \cmidrule(lr){2-5} \cmidrule(lr){6-9} \cmidrule(lr){10-13}
-    设计 & TNS & WNS & Power & Score & TNS & WNS & Power & Score & TNS & WNS & Power & Score \\
+    & \multicolumn{5}{c}{\textbf{本文 CPU}} & \multicolumn{5}{c}{\textbf{本文 GPU}} & \multicolumn{5}{c}{\textbf{OpenROAD}} \\
+    \cmidrule(lr){2-6} \cmidrule(lr){7-11} \cmidrule(lr){12-16}
+    设计 & TNS & WNS & Pwr & HPWL & Sc. & TNS & WNS & Pwr & HPWL & Sc. & TNS & WNS & Pwr & HPWL & Sc. \\
     \midrule
-    \texttt{aes\_cipher\_top} & +38.98 & +27.58 & +0.38 & \textbf{+69.39} & +38.98 & +27.58 & +0.38 & \textbf{+69.39} & +14.18 & +12.15 & -3.95 & +20.03 \\
-    \texttt{netcard\_fast} & +33.18 & +17.40 & +5.36 & \textbf{+57.52} & +33.33 & +18.03 & +5.36 & \textbf{+58.28} & +3.06 & +2.76 & +1.19 & +6.97 \\
-    \texttt{fpu} & +21.97 & +16.79 & +0.00 & +39.83 & +21.97 & +16.79 & +0.00 & +39.83 & \textbf{+46.26} & \textbf{+67.30} & +0.00 & \textbf{+113.23} \\
-    \texttt{aes} & \textbf{+12.93} & \textbf{+9.04} & -1.60 & \textbf{+20.97} & \textbf{+12.93} & \textbf{+9.04} & -1.60 & \textbf{+20.97} & -37.54 & -8.14 & +3.21 & -46.37 \\
-    \texttt{pci\_bridge32} & +11.28 & +4.12 & -0.78 & +16.93 & +11.28 & +4.12 & -0.78 & +16.93 & -0.18 & \textbf{+15.67} & \textbf{+7.81} & \textbf{+20.09} \\
-    \texttt{tv80s} & +0.67 & +1.37 & -0.90 & +4.51 & +0.67 & +1.37 & -0.90 & +4.51 & +2.55 & +1.41 & \textbf{+16.76} & \textbf{+16.49} \\
-    \texttt{des3} & +1.02 & +0.29 & +0.00 & \textbf{+4.28} & +1.02 & +0.29 & +0.00 & \textbf{+4.28} & +1.41 & +1.51 & -2.40 & -0.25 \\
-    \texttt{NV\_NVDLA\_c} & +0.85 & +0.46 & -0.35 & +2.58 & +0.86 & +0.46 & -0.35 & \textbf{+2.59} & +0.12 & \textbf{+2.67} & +0.23 & +2.14 \\
-    \texttt{des} & \textbf{+0.52} & +0.00 & -0.63 & \textbf{+0.22} & \textbf{+0.52} & +0.00 & -0.63 & \textbf{+0.22} & -2.34 & -1.59 & \textbf{+4.43} & -3.67 \\
-    \texttt{mempool\_tile} & -0.26 & -0.21 & -1.24 & +0.36 & -0.26 & -0.21 & -1.24 & +0.36 & -0.15 & -0.09 & \textbf{+2.48} & \textbf{+1.29} \\
-    \texttt{ariane} & \textbf{-2.69} & \textbf{-2.06} & -0.61 & \textbf{-5.25} & \textbf{-2.69} & \textbf{-2.06} & -0.61 & \textbf{-5.25} & -960.13 & -199.78 & +1.01 & NA \\
-    \texttt{mc\_top} & -2.73 & -1.65 & \textbf{-4.65} & -7.45 & -2.73 & -1.65 & \textbf{-4.65} & -7.45 & +1.26 & \textbf{+5.08} & +4.65 & \textbf{+9.72} \\
-    \texttt{ac97\_top} & \textbf{-4.68} & -16.11 & -3.68 & \textbf{-21.66} & \textbf{-4.68} & -16.11 & -3.68 & \textbf{-21.66} & -6.81 & \textbf{+2.33} & \textbf{+5.88} & -1.52 \\
+    \texttt{aes\_cipher} & +38.98 & +27.58 & +0.38 & +2.45 & \textbf{+69.39} & +38.98 & +27.58 & +0.38 & +2.45 & \textbf{+69.39} & +14.18 & +12.15 & -3.95 & -2.35 & +20.03 \\
+    \texttt{netcard} & +33.18 & +17.40 & +5.36 & +1.58 & \textbf{+57.52} & +33.33 & +18.03 & +5.36 & +1.58 & \textbf{+58.28} & +3.06 & +2.76 & +1.19 & -0.03 & +6.97 \\
+    \texttt{fpu} & +21.97 & +16.79 & +0.00 & +1.07 & +39.83 & +21.97 & +16.79 & +0.00 & +1.07 & +39.83 & \textbf{+46.26} & \textbf{+67.30} & +0.00 & -0.33 & \textbf{+113.23} \\
+    \texttt{aes} & \textbf{+12.93} & \textbf{+9.04} & -1.60 & +0.61 & \textbf{+20.97} & \textbf{+12.93} & \textbf{+9.04} & -1.60 & +0.61 & \textbf{+20.97} & -37.54 & -8.14 & +3.21 & -3.90 & -46.37 \\
+    \texttt{pci\_bridge} & +11.28 & +4.12 & -0.78 & +2.31 & +16.93 & +11.28 & +4.12 & -0.78 & +2.31 & +16.93 & -0.18 & \textbf{+15.67} & \textbf{+7.81} & -3.21 & \textbf{+20.09} \\
+    \texttt{tv80s} & +0.67 & +1.37 & -0.90 & +3.37 & +4.51 & +0.67 & +1.37 & -0.90 & +3.37 & +4.51 & +2.55 & +1.41 & \textbf{+16.76} & -4.24 & \textbf{+16.49} \\
+    \texttt{des3} & +1.02 & +0.29 & +0.00 & +2.97 & \textbf{+4.28} & +1.02 & +0.29 & +0.00 & +2.97 & \textbf{+4.28} & +1.41 & +1.51 & -2.40 & -0.76 & -0.25 \\
+    \texttt{NVDLA\_c} & +0.85 & +0.46 & -0.35 & +1.63 & +2.58 & +0.86 & +0.46 & -0.35 & +1.63 & \textbf{+2.59} & +0.12 & \textbf{+2.67} & +0.23 & -0.88 & +2.14 \\
+    \texttt{des} & \textbf{+0.52} & -1.20 & -0.63 & +1.54 & \textbf{+0.22} & \textbf{+0.52} & -1.20 & -0.63 & +1.54 & \textbf{+0.22} & -2.34 & -1.59 & \textbf{+4.43} & -4.17 & -3.67 \\
+    \texttt{mempool} & -0.26 & -0.21 & -1.24 & +2.08 & +0.36 & -0.26 & -0.21 & -1.24 & +2.08 & +0.36 & -0.15 & -0.09 & \textbf{+2.48} & -0.94 & \textbf{+1.29} \\
+    \texttt{ariane} & \textbf{-2.69} & \textbf{-2.06} & -0.61 & +0.09 & \textbf{-5.25} & \textbf{-2.69} & \textbf{-2.06} & -0.61 & +0.09 & \textbf{-5.25} & -960.13 & -199.78 & +1.01 & NA & NA \\
+    \texttt{mc\_top} & -2.73 & -1.65 & \textbf{-4.65} & +1.59 & -7.45 & -2.73 & -1.65 & \textbf{-4.65} & +1.59 & -7.45 & +1.26 & \textbf{+5.08} & +4.65 & -1.26 & \textbf{+9.72} \\
+    \texttt{ac97\_top} & \textbf{-4.68} & -16.11 & -3.68 & +2.82 & \textbf{-21.66} & \textbf{-4.68} & -16.11 & -3.68 & +2.82 & \textbf{-21.66} & -6.81 & \textbf{+2.33} & \textbf{+5.88} & -2.93 & -1.52 \\
     \midrule
-    \textbf{汇总} & \textbf{+8.54} & \textbf{+4.29} & -0.67 & \textbf{+14.01} & \textbf{+8.55} & \textbf{+4.34} & -0.67 & \textbf{+14.07} & -72.18 & -7.59 & \textbf{+3.18} & -78.51 \\
+    \textbf{汇总} & \textbf{+8.54} & \textbf{+4.29} & -0.67 & +1.85 & \textbf{+14.01} & \textbf{+8.55} & \textbf{+4.34} & -0.67 & +1.85 & \textbf{+14.07} & -72.18 & -7.59 & \textbf{+3.18} & -1.92 & -78.51 \\
     \bottomrule
   \end{tabular}
+  \vspace{0.5em}
+  \parbox{\textwidth}{\footnotesize 注：TNS、WNS、Pwr（Power）、HPWL 均为百分比变化（\%），正值表示改善。Sc.（Score）为四项之和。OpenROAD 的 \texttt{ariane} 行 HPWL 数据缺失，Score 记为 NA；汇总行按子指标均值聚合（式~\ref{eq:ch5-summary-score}），NA 项不参与均值计算。}
 \end{table}
 
 表~\ref{tab:ch5-quality-all} 给出了 CPU 模式、GPU 模式和 OpenROAD Resizer 三种方案下 13 个 benchmark 的优化质量结果。
 
 从全局结果来看，本文方法在 13 个 benchmark 上的 CPU 模式 \texttt{summary\_score} 为 +14.01，GPU 模式为 +14.07，两者差异仅为 +0.06。这表明 GPU 加速在保持优化质量基本一致的前提下完成了候选点评分的并行化，未因浮点精度差异或执行顺序变化引入显著的质量退化。
 
-与 OpenROAD Resizer 相比，本文方法在全局综合评分上具有明显优势。OpenROAD Resizer 的 \texttt{summary\_score} 为 -78.51，主要受 \texttt{ariane} 设计的极端负收益（TNS -960.13\%，WNS -199.78\%）拖累。若排除 \texttt{ariane}（其 HPWL 数据缺失，综合评分为 NA），OpenROAD 在其余 12 个设计上的 \texttt{mean\_score} 为 +10.63，而本文 GPU 模式的 \texttt{mean\_score} 为 +14.08，仍具有优势。
+与 OpenROAD Resizer 相比，本文方法在全局综合评分上具有明显优势。OpenROAD Resizer 的 \texttt{summary\_score} 为 -78.51，主要受 \texttt{ariane} 设计的极端负收益（TNS -960.13\%，WNS -199.78\%）拖累。由于 \texttt{ariane} 的 HPWL 数据在 OpenROAD 评估中缺失（合法化后线长报告不可用），该设计的综合评分记为 NA。汇总行的 \texttt{summary\_score} 按式~\ref{eq:ch5-summary-score} 由各子指标的跨 benchmark 均值聚合得到，NA 项不参与对应子指标的均值计算。若排除 \texttt{ariane}，OpenROAD 在其余 12 个设计上的 \texttt{mean\_score}（即各 case score 的算术平均）为 +10.63，而本文 GPU 模式的 \texttt{mean\_score} 为 +14.08，仍具有优势。
 
 在四个子指标中，本文方法的 TNS 改善最为显著（CPU +8.54\%，GPU +8.55\%），WNS 次之（CPU +4.29\%，GPU +4.34\%）。这说明本文方法对全局时序分布的改善效果优于最坏路径的单一修复，符合基于 levelization 和关键单元筛选的优化策略的预期。HPWL 在所有设计上平均改善 +1.85\%，说明候选位置评分中的 HPWL 项有效引导了线长优化。功耗方面，本文方法平均变化为 -0.67\%，即功耗略有增加，这主要源于后置 sizing 中部分关键单元被 upsizing 为驱动能力更强的版本。相比之下，OpenROAD Resizer 的功耗平均改善 +3.18\%，这得益于其内置的功耗感知优化策略。
 
@@ -387,7 +396,7 @@ OpenROAD 在该设计上表现更好的原因在于：其 Resizer 使用了完�
   \end{tabular}
 \end{table}
 
-如表~\ref{tab:ch5-ablation-elmore} 所示，去除 Elmore 延迟成本项后，\texttt{summary\_score} 从 +14.07 下降至 +3.48，降幅达 10.59。这充分证明了 Elmore 延迟项在评分函数中的核心作用。
+如表~\ref{tab:ch5-ablation-elmore} 所示，去除 Elmore 延迟成本项后，\texttt{summary\_score} 从 +14.07 下降至 +3.48，降幅达 10.59。结果表明，Elmore 延迟项在评分函数中起到了关键作用。
 
 受影响最严重的设计是 \texttt{netcard\_fast}（-60.61）、\texttt{fpu}（-28.81）和 \texttt{aes}（-27.85）。这些设计的共同特征是初始时序违例严重，关键路径较长，Elmore 延迟项能够有效引导候选位置选择以改善时序。去除该项后，评分函数仅关注 HPWL 和位移，优化方向偏离了时序关键区域。
 
@@ -476,26 +485,28 @@ MLCAD 2026 竞赛采用了一套多维度的评价体系，其最终得分由 PP
   \caption{MLCAD 评分体系下本文 CUDA 方法与 OpenROAD 基线对比}
   \label{tab:ch5-mlcad-results}
   \small
-  \begin{tabular}{lrrrrrrrrrr}
+  \begin{tabular}{lrrrrrrrrrrrr}
     \toprule
-    \multirow{2}{*}{设计} & \multicolumn{4}{c}{OpenROAD 基线} & \multicolumn{5}{c}{本文 CUDA 方法} \\
-    \cmidrule(lr){2-5} \cmidrule(lr){6-10}
-    & $S_{\text{PPA}}$ & $P_{\text{ERC}}$ & $R$ & $S_{\text{final}}$ & $S_{\text{PPA}}$ & $P_{\text{ERC}}$ & $R$ & $P_{\text{dis}}$ & $S_{\text{final}}$ \\
+    \multirow{2}{*}{设计} & \multicolumn{5}{c}{OpenROAD 基线} & \multicolumn{6}{c}{本文 CUDA 方法} \\
+    \cmidrule(lr){2-6} \cmidrule(lr){7-12}
+    & $S_{\text{PPA}}$ & $P_{\text{ERC}}$ & $R$ & $P_{\text{dis}}$ & $S_{\text{final}}$ & $S_{\text{PPA}}$ & $P_{\text{ERC}}$ & $R$ & $P_{\text{dis}}$ & $P_{\text{overflow}}$ & $S_{\text{final}}$ \\
     \midrule
-    \texttt{ariane} & 0.000 & 0.000 & 0.646 & -0.646 & -0.498 & 0.617 & -0.711 & 0.159 & -0.562 \\
-    \texttt{aes\_cipher\_top} & 0.000 & 0.000 & 0.424 & -0.424 & 0.063 & 0.000 & 0.543 & 0.055 & -0.535 \\
-    \texttt{jpeg\_encoder} & 0.000 & 0.000 & 0.670 & -0.670 & -0.124 & 0.000 & -0.626 & 0.021 & 0.481 \\
-    \texttt{nvdla\_c} & 0.000 & 0.000 & 0.617 & -0.617 & -0.213 & 0.041 & -0.714 & 0.026 & 0.434 \\
-    \texttt{nvdla\_p} & 0.000 & 0.000 & 0.668 & -0.668 & -0.166 & 0.000 & -0.396 & 0.011 & 0.219 \\
+    \texttt{ariane} & 0.000 & 0.000 & 0.646 & 0.000 & -0.646 & -0.498 & 0.617 & -0.711 & 0.159 & 0.000 & -0.562 \\
+    \texttt{aes\_cipher\_top} & 0.000 & 0.000 & 0.424 & 0.000 & -0.424 & 0.063 & 0.000 & 0.543 & 0.055 & 0.000 & -0.535 \\
+    \texttt{jpeg\_encoder} & 0.000 & 0.000 & 0.670 & 0.000 & -0.670 & -0.124 & 0.000 & -0.626 & 0.021 & 0.000 & 0.481 \\
+    \texttt{NV\_NVDLA\_c} & 0.000 & 0.000 & 0.617 & 0.000 & -0.617 & -0.213 & 0.041 & -0.714 & 0.026 & 0.000 & 0.434 \\
+    \texttt{NV\_NVDLA\_p} & 0.000 & 0.000 & 0.668 & 0.000 & -0.668 & -0.166 & 0.000 & -0.396 & 0.011 & 0.000 & 0.219 \\
     \midrule
-    \textbf{平均} & \textbf{0.000} & \textbf{0.000} & \textbf{0.605} & \textbf{-0.605} & \textbf{-0.188} & \textbf{0.132} & \textbf{-0.381} & \textbf{0.054} & \textbf{0.007} \\
+    \textbf{平均} & \textbf{0.000} & \textbf{0.000} & \textbf{0.605} & \textbf{0.000} & \textbf{-0.605} & \textbf{-0.188} & \textbf{0.132} & \textbf{-0.381} & \textbf{0.054} & \textbf{0.000} & \textbf{0.007} \\
     \bottomrule
   \end{tabular}
+  \vspace{0.5em}
+  \parbox{\textwidth}{\footnotesize 注：OpenROAD 基线无单元位移和布线溢出变化，$P_{\text{dis}}$ 和 $P_{\text{overflow}}$ 均为 0.000（表中省略）。本文 CUDA 方法在所有 5 个设计上的 $P_{\text{overflow}}$ 均为 0.000（全局布线未产生溢出）。}
 \end{table}
 
-从 MLCAD 评分结果来看，OpenROAD 基线在所有 5 个设计上的 $S_{\text{final}}$ 均为负值，平均为 -0.605。这是因为 OpenROAD 基线作为参考点，其 $S_{\text{PPA}}$ 归一化改善为零（自身与自身对比），而运行时间惩罚 $R$ 为正值（基线自身的运行时间作为参考）。
+从 MLCAD 评分结果来看，OpenROAD 基线在所有 5 个设计上的 $S_{\text{final}}$ 均为负值，平均为 -0.605。这是因为 OpenROAD 基线作为 PPA 评分的参考点，其 $S_{\text{PPA}}$ 归一化改善为零（各子指标的归一化值均为 0）。运行时间惩罚 $R$ 的计算公式中，$t_{\text{baseline}}$ 并非 OpenROAD 基线工具自身的运行时间，而是 MLCAD 竞赛设定的参考运行时间（例如基于超时阈值或预估基准）。因此 OpenROAD 基线的 $R$ 值（平均 +0.605）反映的是其实际运行时间相对竞赛参考时间的偏离程度，而非"自身与自身对比"的结果。
 
-本文 CUDA 方法在 5 个设计上的平均 $S_{\text{final}}$ 为 +0.007，其中 \texttt{jpeg\_encoder}（+0.481）、\texttt{nvdla\_c}（+0.434）和 \texttt{nvdla\_p}（+0.219）取得了正收益，\texttt{ariane}（-0.562）和 \texttt{aes\_cipher\_top}（-0.535）为负收益。
+本文 CUDA 方法在 5 个设计上的平均 $S_{\text{final}}$ 为 +0.007，其中 \texttt{jpeg\_encoder}（+0.481）、\texttt{NV\_NVDLA\_partition\_c}（+0.434）和 \texttt{NV\_NVDLA\_partition\_p}（+0.219）取得了正收益，\texttt{ariane}（-0.562）和 \texttt{aes\_cipher\_top}（-0.535）为负收益。
 
 \begin{figure}[htbp]
   \centering
@@ -519,7 +530,7 @@ MLCAD 2026 竞赛采用了一套多维度的评价体系，其最终得分由 PP
 
 \textbf{ERC 违例惩罚}：本文 CUDA 方法在 \texttt{ariane} 上的 $P_{\text{ERC}}$ 为 0.617，主要源于 slew 违例增加（slew\_over\_sum 从 49.06 增至 79.31）。其余设计的 ERC 违例较少，惩罚接近零。
 
-\textbf{运行时间惩罚}：本文 CUDA 方法的平均 $R$ 为 -0.381，说明运行时间相对 OpenROAD 基线有显著改善。其中 \texttt{ariane} 的 $R$ 为 -0.711（工具运行时间 124 秒 vs.\ 基线 962 秒），\texttt{nvdla\_c} 的 $R$ 为 -0.714（工具运行时间 97 秒 vs.\ 基线 873 秒）。这验证了本文方法在运行效率上的优势。
+\textbf{运行时间惩罚}：本文 CUDA 方法的平均 $R$ 为 -0.381，说明运行时间相对 OpenROAD 基线有显著改善。其中 \texttt{ariane} 的 $R$ 为 -0.711（工具运行时间 124 秒 vs.\ 基线 962 秒），\texttt{NV\_NVDLA\_partition\_c} 的 $R$ 为 -0.714（工具运行时间 97 秒 vs.\ 基线 873 秒）。这验证了本文方法在运行效率上的优势。
 
 \textbf{位移惩罚}：本文 CUDA 方法的平均 $P_{\text{dis}}$ 为 0.054，说明单元位移控制在合理范围内。
 
