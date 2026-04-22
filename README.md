@@ -41,9 +41,8 @@ chapters/chXX_*/
 |------|------|
 | XeLaTeX | LaTeX 编译引擎（支持 CJK 字体） |
 | Biber | BibLaTeX 参考文献后端 |
-| latexmk | 自动化 LaTeX 构建工具 |
+| Inkscape ≥ 1.0 | SVG 转 PDF（`svg` 宏包后端，**必需**） |
 | Python 3 + matplotlib | 生成数据图表（第5章） |
-| cairosvg | 将 SVG 转换为 PDF（svg 宏包后端） |
 
 ### 中文字体
 
@@ -61,58 +60,71 @@ fc-list :lang=zh | grep "Noto"
 
 ```bash
 pip3 install matplotlib numpy
-# cairosvg 可通过系统包管理器安装：
-sudo apt install python3-cairosvg   # Ubuntu / Debian
-# 或 pip 安装：
-pip3 install cairosvg
+```
+
+### Inkscape（SVG 渲染必需）
+
+`svg` 宏包在编译时会调用系统 Inkscape 将 SVG 文件转为 PDF。请确保已安装：
+
+```bash
+# Ubuntu / Debian
+sudo apt install inkscape
+
+# 验证
+inkscape --version   # 需要 ≥ 1.0
 ```
 
 ## 构建方式
 
-### 推荐方式：使用 Makefile
+### 推荐方式：从零干净编译
+
+使用 `scripts/rebuild.sh` 脚本，该脚本会先删除所有编译产物，然后按正确顺序执行完整编译流程：
 
 ```bash
-# 完整编译（xelatex + biber + xelatex × 2）
-make
-
-# 清理辅助文件
-make clean
-
-# 清理所有生成文件（含 PDF）
-make distclean
+./scripts/rebuild.sh
 ```
+
+该脚本执行以下步骤：
+1. 清理所有 `.aux`、`.bcf`、`.bbl`、`.xdv`、`.pdf` 等中间文件
+2. `xelatex -shell-escape` → 生成 `.bcf` 和交叉引用
+3. `biber main` → 处理参考文献
+4. `xelatex -shell-escape` → 引入参考文献和交叉引用
+5. `xelatex -shell-escape` → 最终定稿
+
+输出为 `main.pdf`。
+
+### 增量编译（Makefile）
+
+如果已有编译产物，只需增量更新：
+
+```bash
+make            # latexmk -xelatex -shell-escape main.tex
+make clean      # 清理辅助文件
+make distclean  # 清理所有生成文件（含 PDF）
+```
+
+> **注意**：`make` 依赖 `latexmk`，且不会自动清理旧的 `.xdv`。如果遇到"表面成功但内容未更新"的情况，请改用 `./scripts/rebuild.sh` 从零编译。
 
 ### 手动编译
 
-如果未安装 `latexmk`，可按以下步骤手动编译：
-
 ```bash
-# 第1步：XeLaTeX 生成 .bcf 和交叉引用信息
 xelatex -interaction=nonstopmode -shell-escape main.tex
-
-# 第2步：Biber 处理参考文献
 biber main
-
-# 第3步：XeLaTeX 引入参考文献并解析交叉引用
 xelatex -interaction=nonstopmode -shell-escape main.tex
-
-# 第4步：XeLaTeX 最终定稿（确保所有引用正确）
 xelatex -interaction=nonstopmode -shell-escape main.tex
 ```
 
-> **注意**：`-shell-escape` 是必需的，因为 `svg` 宏包需要在编译时调用外部脚本（`scripts/inkscape`）将 SVG 文件转换为 PDF。
+> `-shell-escape` 是必需的，`svg` 宏包需要调用系统 Inkscape 将 SVG 转为 PDF。
 
 ### SVG 图片处理
 
-本项目使用 `svg` 宏包加载 SVG 图片，配置如下：
+本项目使用 `svg` 宏包加载 SVG 示意图：
 
 - `main.tex` 中设置 `\usepackage[inkscapelatex=false]{svg}`
-- `\svgsetup{inkscapeexe={./scripts/inkscape}}` 指向自定义包装脚本
-- `scripts/inkscape` 使用 `cairosvg` 将 SVG 转为 PDF（无需安装 Inkscape）
+- `\svgsetup{inkscapeexe={inkscape}}` 指向系统 Inkscape
+- 编译时 `svg` 宏包自动调用 Inkscape 将 SVG 转为 PDF 嵌入
 
-如果遇到 SVG 编译错误，请确认：
-1. `cairosvg` 已安装且可通过命令行调用
-2. `scripts/inkscape` 具有可执行权限：`chmod +x scripts/inkscape`
+如果遇到 SVG 编译错误，请确认 `inkscape --version` 可正常输出（需要 ≥ 1.0）。
 
 ## 写作约定
 

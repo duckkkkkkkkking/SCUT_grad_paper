@@ -1,26 +1,63 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+# Wrapper script for svg LaTeX package to convert SVG to PDF using cairosvg.
+# The svg package calls this script with:
+#   -V                                              (version query)
+#   "<input.svg>" -D --export-filename="<output.pdf>"  (typical invocation)
+#   --file=<input> --export-pdf=<output>              (older svg package)
+# This wrapper handles all variants and delegates to cairosvg.
+
+# Handle version query first
+for arg in "$@"; do
+  case "$arg" in
+    -V|--version)
+      echo "Inkscape 1.0 (wrapper for cairosvg)"
+      exit 0
+      ;;
+  esac
+done
+
 input=""
 output=""
 
 for arg in "$@"; do
   case "$arg" in
-    --file=*)
-      input="${arg#--file=}"
-      input="${input%\"}"
-      input="${input#\"}"
+    -D)
+      # svg package flag: export area is drawing; ignore for cairosvg
       ;;
     --export-pdf=*)
       output="${arg#--export-pdf=}"
       output="${output%\"}"
       output="${output#\"}"
       ;;
+    --export-filename=*)
+      output="${arg#--export-filename=}"
+      output="${output%\"}"
+      output="${output#\"}"
+      ;;
+    *.svg)
+      # Bare SVG file argument (possibly quoted, stripped by shell)
+      input="$arg"
+      ;;
+    --file=*)
+      input="${arg#--file=}"
+      input="${input%\"}"
+      input="${input#\"}"
+      ;;
+    *)
+      # Ignore other flags
+      ;;
   esac
 done
 
 if [[ -z "$input" || -z "$output" ]]; then
-  echo "inkscape wrapper: unsupported arguments: $*" >&2
+  echo "inkscape wrapper: missing input or output file. Arguments: $*" >&2
+  exit 2
+fi
+
+if [[ ! -f "$input" ]]; then
+  echo "inkscape wrapper: input file not found: $input" >&2
   exit 2
 fi
 
